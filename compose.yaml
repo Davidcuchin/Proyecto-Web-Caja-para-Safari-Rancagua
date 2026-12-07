@@ -1,0 +1,20 @@
+name: safari-pos-local
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Copia .env.example como .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Copia .env.example como .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copia .env.example como .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - safari_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  safari_pgdata:

@@ -1,0 +1,12 @@
+PostgreSQL 17.5 vía PGlite · 26 tablas creadas.
+Punto duplicado sin distinguir mayúsculas · rechazado como se esperaba (23505).
+Segunda jornada abierta · rechazado como se esperaba (23505).
+Segunda caja abierta del cajero · rechazado como se esperaba (23505).
+Mesa con dos ocupaciones activas · rechazado como se esperaba (23505).
+Pedido con dos mesas activas · rechazado como se esperaba (23505).
+Sobreentrega en una línea · rechazado como se esperaba (23514).
+UUID de confirmación duplicado · rechazado como se esperaba (23505).
+Cobro duplicado para el pedido · rechazado como se esperaba (23505).
+Venta confirmada sin caja · rechazado como se esperaba (23514).
+Línea con una oferta ajena al catálogo · rechazado como se esperaba (23503).
+Lectura JSONB versionada · correcta.

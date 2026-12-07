@@ -1,0 +1,16 @@
+{% load static %}
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c2418">
+  <title>{% block titulo %}Punto de venta{% endblock %} · Parque Safari</title>
+  <link rel="icon" href="{% static 'safari/img/logo-safari.png' %}">
+  <link rel="stylesheet" href="{% static 'safari/css/base.css' %}">
+  {% block estilos %}{% endblock %}
+</head>
+<body>
+{% block cuerpo %}{% endblock %}
+</body>
+</html>

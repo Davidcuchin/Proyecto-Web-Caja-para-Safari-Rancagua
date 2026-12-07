@@ -1,0 +1,7 @@
+Django==5.2.19
+asgiref==3.12.1
+sqlparse==0.5.5
+psycopg[binary]>=3.2.13,<3.4
+argon2-cffi==25.1.0
+cryptography>=46.0.6,<49
+pyotp==2.9.0

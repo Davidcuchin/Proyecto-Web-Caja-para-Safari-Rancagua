@@ -1,0 +1,77 @@
+Fecha de validación: 2026-12-01T22:04:23-03:00
+ Network safari-validacion-1796173463-16865-20150_default Creating 
+ Volume safari-validacion-1796173463-16865-20150_safari_pgdata Creating 
+ Volume safari-validacion-1796173463-16865-20150_safari_pgdata Created 
+ Network safari-validacion-1796173463-16865-20150_default Created 
+ Container safari-validacion-1796173463-16865-20150-db-1 Creating 
+ Container safari-validacion-1796173463-16865-20150-db-1 Created 
+ Container safari-validacion-1796173463-16865-20150-db-1 Starting 
+ Container safari-validacion-1796173463-16865-20150-db-1 Started 
+ Container safari-validacion-1796173463-16865-20150-db-1 Waiting 
+ Container safari-validacion-1796173463-16865-20150-db-1 Healthy 
+postgres (PostgreSQL) 17.11 (Debian 17.11-1.pgdg13+2)
+System check identified no issues (0 silenced).
+Operations to perform:
+  Apply all migrations: auth, contenttypes, negocio, sessions
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying negocio.0001_initial... OK
+  Applying sessions.0001_initial... OK
+Creating test database for alias 'default' ('test_safari_pruebas')...
+Found 13 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: staticfiles, web
+  Apply all migrations: auth, contenttypes, negocio, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying negocio.0001_initial... OK
+  Applying sessions.0001_initial...test_administracion_sin_asignacion_masiva_y_perfil (web.tests.FlujosPOS.test_administracion_sin_asignacion_masiva_y_perfil) ... ok
+test_bloqueo_por_fallos_y_mfa_administrativo (web.tests.FlujosPOS.test_bloqueo_por_fallos_y_mfa_administrativo) ... ok
+test_borrador_y_aprobacion_vinculada_a_cantidad (web.tests.FlujosPOS.test_borrador_y_aprobacion_vinculada_a_cantidad) ... ok
+test_consumo_anulacion_y_reportes (web.tests.FlujosPOS.test_consumo_anulacion_y_reportes) ... ok
+test_mesas_cocina_entregas_y_copia (web.tests.FlujosPOS.test_mesas_cocina_entregas_y_copia) ... ok
+test_mfa_totp_valido_y_codigo_reutilizado (web.tests.FlujosPOS.test_mfa_totp_valido_y_codigo_reutilizado) ... ok
+test_precio_obsoleto_y_rollback (web.tests.FlujosPOS.test_precio_obsoleto_y_rollback) ... ok
+test_roles_y_puntos (web.tests.FlujosPOS.test_roles_y_puntos) ... ok
+test_sesion_expira_por_inactividad (web.tests.FlujosPOS.test_sesion_expira_por_inactividad) ... ok
+test_sesion_real_y_revocacion (web.tests.FlujosPOS.test_sesion_real_y_revocacion) ... ok
+test_venta_idempotente_y_arqueo (web.tests.FlujosPOS.test_venta_idempotente_y_arqueo) ... ok
+test_confirmar_misma_clave_en_dos_conexiones (web.tests.ConcurrenciaPostgreSQL.test_confirmar_misma_clave_en_dos_conexiones) ... ok
+test_entrega_final_en_dos_conexiones (web.tests.ConcurrenciaPostgreSQL.test_entrega_final_en_dos_conexiones) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 1.394s
+
+OK
+Destroying test database for alias 'default' ('test_safari_pruebas')...
+ OK
+System check identified no issues (0 silenced).

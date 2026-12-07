@@ -1,0 +1,101 @@
+"""Django POS, desarrollo local y despliegue mediante variables de entorno."""
+import os
+import secrets
+from pathlib import Path
+from urllib.parse import parse_qsl, unquote, urlsplit
+
+from django.core.exceptions import ImproperlyConfigured
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+LOCAL = os.environ.get("VERCEL") != "1" and os.environ.get("SAFARI_PRODUCTION") != "1"
+if LOCAL and (BASE_DIR / ".env").is_file():
+    for entry in (BASE_DIR / ".env").read_text().splitlines():
+        if entry.strip() and not entry.lstrip().startswith("#") and "=" in entry:
+            name, value = entry.split("=", 1)
+            os.environ.setdefault(name.strip(), value.strip())
+
+DEBUG = LOCAL and os.environ.get("DJANGO_DEBUG", "1") == "1"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    if not LOCAL:
+        raise ImproperlyConfigured("Configura DJANGO_SECRET_KEY.")
+    SECRET_KEY = secrets.token_urlsafe(50)
+
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"] if LOCAL else []
+ALLOWED_HOSTS += [host for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if host]
+if host := os.environ.get("VERCEL_URL"):
+    ALLOWED_HOSTS.append(host)
+CSRF_TRUSTED_ORIGINS = [item for item in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if item]
+
+ROOT_URLCONF = "safari.urls"
+WSGI_APPLICATION = "safari.wsgi.application"
+INSTALLED_APPS = [
+    "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
+    "django.contrib.staticfiles", "negocio", "web",
+]
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "web.session.SesionOperativa",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True,
+              "OPTIONS": {"context_processors": ["django.template.context_processors.request"]}}]
+AUTH_USER_MODEL = "negocio.Usuario"
+LOGIN_URL = "acceso"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 15}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
+MFA_LOCAL = os.environ.get("SAFARI_MFA_LOCAL") == "1"
+MFA_ENCRYPTION_KEY = os.environ.get("SAFARI_MFA_KEY", "")
+SESSION_COOKIE_AGE = 8 * 60 * 60
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not LOCAL
+SECURE_SSL_REDIRECT = not LOCAL
+SECURE_HSTS_SECONDS = 31536000 if not LOCAL else 0
+if not LOCAL:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+DATA_UPLOAD_MAX_MEMORY_SIZE = 256 * 1024
+
+def database():
+    if LOCAL and os.environ.get("SAFARI_SQLITE") == "1":
+        return {"ENGINE": "django.db.backends.sqlite3", "NAME": os.environ.get(
+            "SAFARI_SQLITE_PATH", BASE_DIR / "db-verificacion.sqlite3")}
+    url = os.environ.get("DATABASE_URL")
+    if url:
+        value = urlsplit(url)
+        if value.scheme not in {"postgres", "postgresql"} or not value.hostname or not value.path.lstrip("/"):
+            raise ImproperlyConfigured("DATABASE_URL debe apuntar a PostgreSQL.")
+        options = dict(parse_qsl(value.query))
+        if not LOCAL:
+            options["sslmode"] = options.get("sslmode") if options.get("sslmode") in {"verify-full", "verify-ca"} else "require"
+        return {"ENGINE": "django.db.backends.postgresql", "NAME": unquote(value.path[1:]),
+                "USER": unquote(value.username or ""), "PASSWORD": unquote(value.password or ""),
+                "HOST": value.hostname, "PORT": value.port or 5432, "OPTIONS": options,
+                "DISABLE_SERVER_SIDE_CURSORS": "-pooler" in value.hostname, "CONN_MAX_AGE": 0}
+    if not LOCAL:
+        raise ImproperlyConfigured("Configura DATABASE_URL.")
+    return {"ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("POSTGRES_DB", "safari_local"),
+            "USER": os.environ.get("POSTGRES_USER", "safari_local"),
+            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
+            "HOST": "127.0.0.1", "PORT": os.environ.get("POSTGRES_PORT", "5433")}
+
+DATABASES = {"default": database()}
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+LANGUAGE_CODE = "es-cl"
+TIME_ZONE = "America/Santiago"
+USE_TZ = True
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

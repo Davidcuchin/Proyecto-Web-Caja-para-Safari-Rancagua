@@ -1,0 +1,34 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block estilos %}
+<link rel="stylesheet" href="{% static 'safari/css/operacion.css' %}">
+<link rel="stylesheet" href="{% static 'safari/css/venta.css' %}">
+{% endblock %}
+{% block cuerpo %}
+<a class="skip" href="#contenido">Saltar al contenido</a>
+<header class="topbar">
+  {% include "web/marca.html" %}
+  <div class="contexto">
+    <button id="actualizar" type="button" class="actualizar" aria-label="Actualizar pantalla" title="Actualizar pantalla" disabled>↻</button>
+    <time id="hora-local"></time>
+    <button id="punto" class="punto-control" type="button" aria-haspopup="dialog" disabled></button>
+    <span id="punto-global" class="punto-control" hidden>Todos los puntos</span>
+  </div>
+</header>
+<form method="post" action="{% url 'salir' %}" id="salir" hidden>{% csrf_token %}</form>
+<nav class="dock" id="navegacion" aria-label="Navegación principal" hidden></nav>
+<main id="contenido" tabindex="-1"><p class="panel" role="status">Cargando punto de venta…</p></main>
+<div class="toast" id="aviso" role="status" aria-live="polite"></div>
+<dialog id="dialogo" aria-labelledby="titulo-dialogo"></dialog>
+<dialog id="reauth" aria-labelledby="titulo-reauth">
+  <form class="stack">
+    <h2 id="titulo-reauth">Confirma tu identidad</h2>
+    <label>Contraseña<input name="contrasena" type="password" autocomplete="current-password" required></label>
+    <label>Código de autenticación<input name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></label>
+    <p data-error class="feedback" role="alert" hidden></p>
+    <div class="row actions"><button class="soft" type="button" data-cancelar>Volver</button><button type="submit">Confirmar</button></div>
+  </form>
+</dialog>
+<noscript><p class="panel">Activa JavaScript para usar el punto de venta.</p></noscript>
+<script type="module" src="{% static 'safari/js/main.js' %}"></script>
+{% endblock %}
