@@ -118,6 +118,18 @@ class FlujosPOS(TestCase):
         respuesta = cliente.post("/acceso/", {"cuenta": "cajero", "contrasena": CLAVE_PRUEBA}, REMOTE_ADDR="192.0.2.11")
         self.assertContains(respuesta, "temporalmente bloqueado")
 
+    @override_settings(LOCAL=False, MFA_EXEMPT_ACCOUNT="ana")
+    def test_excepcion_mfa_de_cuenta_operativa_en_produccion(self):
+        db.Usuario.objects.filter(pk=self.cuentas["cajero"].pk).update(
+            username="ana", semilla_mfa="semilla-vinculada")
+        datos = {"cuenta": "ana", "contrasena": CLAVE_PRUEBA}
+        self.assertContains(Client().post("/acceso/", {**datos, "contrasena": "inválida"}), "No se pudo iniciar")
+        self.assertRedirects(Client().post("/acceso/", datos), "/")
+        self.assertContains(Client().post("/acceso/", {**datos, "cuenta": "mesero"}), "No se pudo iniciar")
+
+        with self.settings(MFA_EXEMPT_ACCOUNT="admin"):
+            self.assertContains(Client().post("/acceso/", {**datos, "cuenta": "admin"}), "No se pudo iniciar")
+
     @skipUnless(find_spec("pyotp") and find_spec("cryptography"), "Requiere las dependencias de MFA.")
     def test_mfa_totp_valido_y_codigo_reutilizado(self):
         import pyotp

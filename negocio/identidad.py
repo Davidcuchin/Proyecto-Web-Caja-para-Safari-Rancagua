@@ -33,7 +33,12 @@ def actor_de(usuario):
 
 
 def mfa_necesario(usuario):
-    return usuario.rol == "admin" or bool(usuario.semilla_mfa) or settings.MFA_LOCAL or not settings.LOCAL
+    if usuario.rol == "admin":
+        return True
+    cuenta_exenta = settings.MFA_EXEMPT_ACCOUNT
+    if cuenta_exenta and usuario.username.lower() == cuenta_exenta:
+        return False
+    return bool(usuario.semilla_mfa) or settings.MFA_LOCAL or not settings.LOCAL
 
 
 def cifrador_mfa():

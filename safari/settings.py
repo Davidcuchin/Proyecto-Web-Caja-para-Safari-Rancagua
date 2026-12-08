@@ -22,9 +22,12 @@ if not SECRET_KEY:
     SECRET_KEY = secrets.token_urlsafe(50)
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"] if LOCAL else []
-ALLOWED_HOSTS += [host for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if host]
-if host := os.environ.get("VERCEL_URL"):
-    ALLOWED_HOSTS.append(host)
+for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(","):
+    if host := host.strip():
+        ALLOWED_HOSTS.append(host)
+for variable in ("VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL"):
+    if host := os.environ.get(variable):
+        ALLOWED_HOSTS.append(host)
 CSRF_TRUSTED_ORIGINS = [item for item in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if item]
 
 ROOT_URLCONF = "safari.urls"
@@ -58,6 +61,7 @@ PASSWORD_HASHERS = [
 ]
 MFA_LOCAL = os.environ.get("SAFARI_MFA_LOCAL") == "1"
 MFA_ENCRYPTION_KEY = os.environ.get("SAFARI_MFA_KEY", "")
+MFA_EXEMPT_ACCOUNT = os.environ.get("SAFARI_MFA_EXEMPT_ACCOUNT", "").strip().lower()
 SESSION_COOKIE_AGE = 8 * 60 * 60
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -66,6 +70,18 @@ SECURE_SSL_REDIRECT = not LOCAL
 SECURE_HSTS_SECONDS = 31536000 if not LOCAL else 0
 if not LOCAL:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"host_errors": {"class": "logging.StreamHandler"}},
+        "loggers": {
+            "django.security.DisallowedHost": {
+                "handlers": ["host_errors"],
+                "level": "ERROR",
+                "propagate": False,
+            },
+        },
+    }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 256 * 1024
 
 def database():
