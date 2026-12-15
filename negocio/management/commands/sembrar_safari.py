@@ -1,4 +1,4 @@
-"""Prepara catálogos y perfiles ficticios para localhost."""
+"""Prepara catálogos y perfiles ficticios para la demostración."""
 from getpass import getpass
 
 from django.conf import settings
@@ -11,13 +11,15 @@ from negocio import models as db
 
 
 class Command(BaseCommand):
-    help = "Carga puntos, catálogo y cuentas de práctica en el entorno local."
+    help = "Carga puntos, catálogo y cuentas de práctica en el entorno local o en la demostración."
 
     def handle(self, *args, **options):
-        if not settings.LOCAL:
-            raise CommandError("La carga de ejemplo está habilitada únicamente en el entorno local.")
+        if not (settings.LOCAL or settings.TERMINAL_DEMO):
+            raise CommandError("La carga de ejemplo requiere el entorno local o una base de demostración.")
         nombres = {"ana": ("Ana", "cajero"), "mateo": ("Mateo", "mesero"),
-                   "camila": ("Camila", "chef"), "lucia": ("Lucía", "admin")}
+                   "camila": ("Camila", "chef"), "lucia": ("David", "admin")}
+        if settings.TERMINAL_DEMO:
+            nombres["pedro"] = ("Pedro", "cajero")
         credenciales = {}
         for cuenta, (nombre, rol) in nombres.items():
             if db.Usuario.objects.filter(username=cuenta).exists():
@@ -30,6 +32,8 @@ class Command(BaseCommand):
             credenciales[cuenta] = clave
 
         with transaction.atomic():
+            if settings.TERMINAL_DEMO:
+                db.Usuario.objects.filter(username="lucia", nombre="Lucía", rol="admin").update(nombre="David")
             restaurant, heladeria, actividades = (
                 db.Punto.objects.get_or_create(nombre=nombre, defaults={"mesas": mesas})[0]
                 for nombre, mesas in [("Restaurante", True), ("Heladería", False), ("Actividades", False)]

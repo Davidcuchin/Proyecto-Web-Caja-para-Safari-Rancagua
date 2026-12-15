@@ -7,7 +7,8 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-LOCAL = os.environ.get("VERCEL") != "1" and os.environ.get("SAFARI_PRODUCTION") != "1"
+EN_VERCEL = os.environ.get("VERCEL") == "1"
+LOCAL = not EN_VERCEL and os.environ.get("SAFARI_PRODUCTION") != "1"
 if LOCAL and (BASE_DIR / ".env").is_file():
     for entry in (BASE_DIR / ".env").read_text().splitlines():
         if entry.strip() and not entry.lstrip().startswith("#") and "=" in entry:
@@ -15,6 +16,9 @@ if LOCAL and (BASE_DIR / ".env").is_file():
             os.environ.setdefault(name.strip(), value.strip())
 
 DEBUG = LOCAL and os.environ.get("DJANGO_DEBUG", "1") == "1"
+TERMINAL_DEMO = os.environ.get("SAFARI_TERMINAL_DEMO") == "1" and (
+    not EN_VERCEL or os.environ.get("VERCEL_ENV") == "preview"
+)
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
     if not LOCAL:
@@ -63,6 +67,9 @@ MFA_LOCAL = os.environ.get("SAFARI_MFA_LOCAL") == "1"
 MFA_ENCRYPTION_KEY = os.environ.get("SAFARI_MFA_KEY", "")
 MFA_EXEMPT_ACCOUNT = os.environ.get("SAFARI_MFA_EXEMPT_ACCOUNT", "").strip().lower()
 SESSION_COOKIE_AGE = 8 * 60 * 60
+if TERMINAL_DEMO:
+    SESSION_COOKIE_NAME = "safari_demo_session"
+    CSRF_COOKIE_NAME = "safari_demo_csrftoken"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not LOCAL
@@ -84,15 +91,27 @@ if not LOCAL:
     }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 256 * 1024
 
+
+def _destino_postgres(url):
+    servidor, punto, dominio = (url.hostname or "").partition(".")
+    return (servidor.removesuffix("-pooler") + punto + dominio,
+            url.port or 5432, unquote(url.path.lstrip("/")))
+
+
 def database():
+    if TERMINAL_DEMO and LOCAL:
+        return {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db-demo-tarjetas.sqlite3"}
     if LOCAL and os.environ.get("SAFARI_SQLITE") == "1":
         return {"ENGINE": "django.db.backends.sqlite3", "NAME": os.environ.get(
             "SAFARI_SQLITE_PATH", BASE_DIR / "db-verificacion.sqlite3")}
-    url = os.environ.get("DATABASE_URL")
+    variable = "SAFARI_DEMO_DATABASE_URL" if TERMINAL_DEMO else "DATABASE_URL"
+    url = os.environ.get(variable)
     if url:
         value = urlsplit(url)
         if value.scheme not in {"postgres", "postgresql"} or not value.hostname or not value.path.lstrip("/"):
-            raise ImproperlyConfigured("DATABASE_URL debe apuntar a PostgreSQL.")
+            raise ImproperlyConfigured(f"{variable} debe apuntar a PostgreSQL.")
+        if TERMINAL_DEMO and _destino_postgres(value) == _destino_postgres(urlsplit(os.environ.get("DATABASE_URL", ""))):
+            raise ImproperlyConfigured("La terminal de demostración requiere una base de datos separada.")
         options = dict(parse_qsl(value.query))
         if not LOCAL:
             options["sslmode"] = options.get("sslmode") if options.get("sslmode") in {"verify-full", "verify-ca"} else "require"
@@ -101,7 +120,7 @@ def database():
                 "HOST": value.hostname, "PORT": value.port or 5432, "OPTIONS": options,
                 "DISABLE_SERVER_SIDE_CURSORS": "-pooler" in value.hostname, "CONN_MAX_AGE": 0}
     if not LOCAL:
-        raise ImproperlyConfigured("Configura DATABASE_URL.")
+        raise ImproperlyConfigured(f"Configura {variable}.")
     return {"ENGINE": "django.db.backends.postgresql",
             "NAME": os.environ.get("POSTGRES_DB", "safari_local"),
             "USER": os.environ.get("POSTGRES_USER", "safari_local"),

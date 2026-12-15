@@ -1,6 +1,7 @@
 """Apertura, cierre y conciliación de cajas."""
 from datetime import date
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
@@ -48,10 +49,16 @@ def resumen_caja(caja):
                        caja.fondo + efectivo, caja.abierta, caja.diferencia)
 
 
+def cajas_del_operador(actor):
+    if settings.TERMINAL_DEMO:
+        return db.Caja.objects.filter(punto_id__in=actor.puntos_ids)
+    return db.Caja.objects.filter(cajero_id=actor.usuario_id)
+
+
 def obtener_caja(actor: Actor, punto_id: int) -> CajaResumen | None:
     """Consulta los totales autoritativos de la caja individual más reciente."""
     exigir_permiso(actor, "caja", punto_id)
-    caja = db.Caja.objects.filter(cajero_id=actor.usuario_id, punto_id=punto_id).order_by("-abierta", "-id").first()
+    caja = cajas_del_operador(actor).filter(punto_id=punto_id).order_by("-abierta", "-id").first()
     return resumen_caja(caja) if caja else None
 
 
@@ -66,7 +73,9 @@ def abrir_caja(actor: Actor, punto_id: int, jornada_id: int, fondo_clp: int) -> 
         raise Conflicto("Abre la jornada de hoy primero.")
     if db.Caja.objects.filter(cajero_id=actor.usuario_id, abierta=True).exists():
         raise Conflicto("Ya tienes una caja abierta.")
-    if db.Caja.objects.filter(cajero_id=actor.usuario_id, jornada=jornada, punto_id=punto_id).exists():
+    if cajas_del_operador(actor).filter(jornada=jornada, punto_id=punto_id).exists():
+        if settings.TERMINAL_DEMO:
+            raise Conflicto("La caja de este punto ya fue abierta para esta jornada.")
         raise Conflicto("Tu caja de este punto ya se cerró para esta jornada.")
     caja = db.Caja.objects.create(jornada=jornada, punto_id=punto_id, cajero_id=actor.usuario_id, fondo=fondo)
     registrar_evento(actor, timezone.now(), "caja_abierta", "caja", caja.pk, {"punto": punto_id, "monto": fondo})
@@ -78,7 +87,7 @@ def cerrar_caja(actor: Actor, caja_id: int, contado_clp: int, motivo: str = "") 
     """Liquida la caja propia, serializada con confirmaciones y reversos."""
     exigir_permiso(actor, "caja")
     contado = entero(contado_clp)
-    caja = db.Caja.objects.select_for_update().get(pk=caja_id, cajero_id=actor.usuario_id)
+    caja = cajas_del_operador(actor).select_for_update().get(pk=caja_id)
     exigir_permiso(actor, "caja", caja.punto_id)
     if not caja.abierta:
         raise Conflicto("Esta caja ya se cerró.")

@@ -3,12 +3,19 @@
 {% block estilos %}
 <link rel="stylesheet" href="{% static 'safari/css/operacion.css' %}">
 <link rel="stylesheet" href="{% static 'safari/css/venta.css' %}">
+{% if terminal_demo %}<link rel="stylesheet" href="{% static 'safari/css/terminal.css' %}">{% endif %}
 {% endblock %}
 {% block cuerpo %}
 <a class="skip" href="#contenido">Saltar al contenido</a>
 <header class="topbar">
   {% include "web/marca.html" %}
   <div class="contexto">
+    {% if terminal_demo %}
+      <form method="post" action="{% url 'terminal-bloquear' %}" id="bloquear-terminal">
+        {% csrf_token %}
+        <button type="submit" title="Bloquear terminal y elegir tarjeta">← Volver a espera</button>
+      </form>
+    {% endif %}
     <button id="actualizar" type="button" class="actualizar" aria-label="Actualizar pantalla" title="Actualizar pantalla" disabled>↻</button>
     <time id="hora-local"></time>
     <button id="punto" class="punto-control" type="button" aria-haspopup="dialog" disabled></button>
@@ -20,6 +27,14 @@
 <main id="contenido" tabindex="-1"><p class="panel" role="status">Cargando punto de venta…</p></main>
 <div class="toast" id="aviso" role="status" aria-live="polite"></div>
 <dialog id="dialogo" aria-labelledby="titulo-dialogo"></dialog>
+{% if terminal_demo %}
+<dialog id="cajon-simulado" aria-labelledby="titulo-cajon">
+  <div class="cajon-dibujo" aria-hidden="true"><div class="cajon-frente"></div><div class="cajon-bandeja"></div></div>
+  <h2 id="titulo-cajon">Abriendo cajón…</h2>
+  <p data-motivo-cajon></p>
+  <p class="muted">Apertura simulada</p>
+</dialog>
+{% endif %}
 <dialog id="reauth" aria-labelledby="titulo-reauth">
   <form class="stack">
     <h2 id="titulo-reauth">Confirma tu identidad</h2>

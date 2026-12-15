@@ -1,5 +1,6 @@
 """Controla expiración y revocación de sesiones de operación."""
 import time
+from django.conf import settings
 from django.contrib.auth import logout
 from django.urls import reverse
 
@@ -17,10 +18,16 @@ class SesionOperativa:
             now = int(time.time())
             sesion = request.session
             if (sesion.get("version") != request.user.version_sesion
-                    or now - sesion.get("inicio", 0) >= ABSOLUTA
-                    or now - sesion.get("actividad", 0) >= INACTIVIDAD):
+                    or now - sesion.get("inicio", 0) >= ABSOLUTA):
                 logout(request)
-            elif now - sesion["actividad"] >= 30 and not self._actualizacion_automatica(request):
+            elif now - sesion.get("actividad", 0) >= INACTIVIDAD:
+                if settings.TERMINAL_DEMO:
+                    if not sesion.get("terminal_bloqueada"):
+                        sesion["terminal_bloqueada"] = True
+                else:
+                    logout(request)
+            elif (now - sesion["actividad"] >= 30 and not sesion.get("terminal_bloqueada")
+                  and not self._actualizacion_automatica(request)):
                 sesion["actividad"] = now
         return self.get_response(request)
 

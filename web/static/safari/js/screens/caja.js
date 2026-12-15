@@ -1,4 +1,5 @@
 import { accion, operar } from "../api.js";
+import { simularCajon } from "../cajon.js";
 import { cajaPropia, estado } from "../estado.js";
 import { avisar, confirmarAccion, dinero, errorCampo, esc, fecha, insignia, metrica, mostrarError, titulo } from "../ui.js";
 import { botonNumerico, vincularCamposNumericos } from "../teclado.js";
@@ -12,7 +13,10 @@ export function caja(root, sincronizar) {
   const esperado = propia?.esperado ?? 0;
   const puedeAbrir = turno.abierta && !otraCaja && !propia?.cerradaEnJornada;
 
-  root.innerHTML = titulo("Jornada y caja", "Control del fondo, las ventas y el arqueo de la caja individual.") +
+  const compartida = Boolean(document.querySelector("#bloquear-terminal"));
+  root.innerHTML = titulo("Jornada y caja", compartida
+    ? "Control del fondo, las ventas y el arqueo de la caja del punto."
+    : "Control del fondo, las ventas y el arqueo de la caja individual.") +
     `<section class="workspace"><article class="panel stack">
       <div class="between"><div><h2>Jornada común</h2><p class="muted">${fecha(turno.fecha)}</p></div>
         ${insignia(turno.abierta ? "Abierta" : turno.cerradaHoy ? "Cerrada" : "Sin abrir", !turno.abierta)}</div>
@@ -21,7 +25,7 @@ export function caja(root, sincronizar) {
           <small class="muted">${abiertas} ${abiertas === 1 ? "caja abierta" : "cajas abiertas"}</small>`
         : `<button type="button" data-abrir-jornada ${turno.cerradaHoy ? "disabled" : ""}>Abrir jornada común</button>`}</div>
     </article>
-    <article class="panel stack"><div class="between"><h2>Mi caja</h2>${insignia(abierta ? "Abierta" : "Cerrada", !abierta)}</div>
+    <article class="panel stack"><div class="between"><h2>${compartida ? "Caja del punto" : "Mi caja"}</h2>${insignia(abierta ? "Abierta" : "Cerrada", !abierta)}</div>
       <div class="metrics">${metrica("Fondo inicial", dinero(propia?.fondo ?? 0))}${metrica("Ventas en efectivo", dinero(propia?.efectivo ?? 0))}
         ${metrica("Tarjeta", dinero(propia?.tarjeta ?? 0))}${metrica("Consumo interno", dinero(propia?.interno ?? 0))}</div>
       ${abierta ? `<form class="stack" data-arqueo>
@@ -43,6 +47,7 @@ export function caja(root, sincronizar) {
 
   async function actualizar(nombre, datos, mensaje) {
     await operar(nombre, datos);
+    if (nombre === "abrir-caja") await simularCajon("Fondo inicial registrado.");
     if (await sincronizar()) caja(root, sincronizar);
     avisar(mensaje);
   }

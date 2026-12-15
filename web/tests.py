@@ -90,6 +90,49 @@ class FlujosPOS(TestCase):
         db.Usuario.objects.filter(pk=self.cuentas["cajero"].pk).update(version_sesion=1)
         self.assertEqual(self.estado(cliente).status_code, 401)
 
+    @override_settings(TERMINAL_DEMO=True, LOCAL=False, MFA_EXEMPT_ACCOUNT="")
+    def test_terminal_simulada_releva_cajero_y_mantiene_fondo(self):
+        pedro = db.Usuario.objects.create_user(username="pedro", nombre="Pedro", rol="cajero", password=CLAVE_PRUEBA)
+        pedro.puntos.add(self.punto)
+        cliente = Client()
+        pasar = reverse("terminal-pasar")
+        bloquear = reverse("terminal-bloquear")
+
+        self.assertContains(cliente.get(reverse("terminal")), "Caja cerrada")
+        self.assertContains(cliente.post(pasar, {"cuenta": "cajero"}), 'name="contrasena"')
+        self.assertEqual(self.estado(cliente).status_code, 401)
+        respuesta = cliente.post(pasar, {"cuenta": "cajero", "contrasena": CLAVE_PRUEBA, "validar": "1"})
+        self.assertRedirects(respuesta, "/#caja", fetch_redirect_response=False)
+        _, caja_id = self.abrir(cliente)
+        self.assertContains(cliente.get("/"), "Volver a espera")
+
+        self.assertRedirects(cliente.post(bloquear), reverse("terminal"))
+        self.assertContains(cliente.get(reverse("terminal")), "Caja abierta")
+        self.assertRedirects(cliente.get("/"), reverse("terminal"))
+        self.assertEqual(self.estado(cliente).status_code, 423)
+        self.operar(cliente, "abrir-jornada", estado=423)
+
+        self.assertContains(cliente.post(pasar, {"cuenta": "admin"}), 'name="codigo"')
+        respuesta = cliente.post(pasar, {"cuenta": "admin", "contrasena": CLAVE_PRUEBA, "validar": "1"})
+        self.assertContains(respuesta, "No se pudo iniciar")
+        self.assertEqual(self.estado(cliente).status_code, 423)
+        self.assertRedirects(cliente.post(pasar, {"cuenta": "pedro"}),
+                             f"/?punto={self.punto.pk}#venta", fetch_redirect_response=False)
+        datos = self.estado(cliente, "venta").json()
+        self.assertEqual((datos["usuario"], datos["cajas"][0]["fondo"]), (str(pedro.pk), 10000))
+        venta = self.operar(cliente, "confirmar", self.solicitud_confirmar(cliente, caja_id, self.pedido()))
+        self.assertEqual(venta["vuelto_clp"], 8500)
+        self.assertEqual(db.Movimiento.objects.get(clase="venta").actor_id, pedro.pk)
+        self.assertEqual(db.Caja.objects.count(), 1)
+        self.assertEqual(db.Caja.objects.get().cajero_id, self.cuentas["cajero"].pk)
+
+    @override_settings(TERMINAL_DEMO=False)
+    def test_terminal_simulada_no_se_publica_en_modo_normal(self):
+        cliente = Client()
+        self.assertEqual(cliente.get(reverse("terminal")).status_code, 404)
+        self.assertEqual(cliente.post(reverse("terminal-pasar"), {"cuenta": "cajero"}).status_code, 404)
+        self.assertEqual(self.estado(cliente).status_code, 401)
+
     def test_sesion_expira_por_inactividad(self):
         cliente = self.cliente("cajero")
         sesion = cliente.session

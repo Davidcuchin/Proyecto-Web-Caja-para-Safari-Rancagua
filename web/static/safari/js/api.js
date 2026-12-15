@@ -20,6 +20,10 @@ async function solicitud(ruta, datos) {
     location.assign("/acceso/");
     throw new Error("Tu sesión terminó. Inicia sesión para continuar.");
   }
+  if (respuesta.status === 423) {
+    location.assign("/terminal/");
+    throw new Error("Pasa una tarjeta para activar la terminal.");
+  }
   if (respuesta.status >= 500) throw new ErrorRed("El servidor no confirmó el resultado. Intenta nuevamente.");
   const payload = await respuesta.json().catch(() => null);
   if (!respuesta.ok) {

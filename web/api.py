@@ -18,7 +18,7 @@ from negocio.identidad import actor_de, iniciar_sesion
 
 from .proyecciones import estado_ui
 from .session import REAUTENTICACION
-from .views import origen
+from .views import origen, terminal_bloqueada
 
 
 def _error(mensaje, estado, codigo=""):
@@ -115,6 +115,8 @@ PROBLEMAS = (ValidationError, ValueError, UnicodeError, RecursionError, ObjectDo
 @never_cache
 @require_GET
 def estado(request):
+    if terminal_bloqueada(request):
+        return _error("Pasa una tarjeta para activar la terminal.", 423)
     if not request.user.is_authenticated:
         return _error("Inicia sesión para continuar.", 401)
     try:
@@ -214,6 +216,8 @@ ACCIONES = {
 @never_cache
 @require_POST
 def operacion(request, nombre):
+    if terminal_bloqueada(request):
+        return _error("Pasa una tarjeta para activar la terminal.", 423)
     if not request.user.is_authenticated:
         return _error("Inicia sesión para continuar.", 401)
     try:

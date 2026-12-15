@@ -19,3 +19,51 @@ python manage.py configurar_mfa operador
 Si la página devuelve 400 al abrirla, revisa los logs de ejecución. Si aparece `Invalid HTTP_HOST header`, comprueba el dominio que indica ese mensaje. Agrega el dominio exacto a `DJANGO_ALLOWED_HOSTS` para el entorno correspondiente y vuelve a desplegar.
 
 En las pruebas de concurrencia, usa un PostgreSQL de prueba separado con permisos para que Django cree su base temporal. El informe conserva como pendientes las pruebas sobre Neon/Vercel y el protocolo operativo de respaldo, restauración y recuperación de cuentas.
+
+## Terminal de tarjetas en Vercel
+
+La terminal de tarjetas se activa en una Preview de Vercel con sus propios datos ficticios. Usa la rama `safari-tarjetas` para esa Preview y una base vacía en un proyecto Neon aparte. En Neon, copia ambas conexiones desde **Connect**. Usa la directa para preparar la base y la agrupada para Vercel.
+
+Desde `safari-pos`, genera dos claves nuevas y consérvalas para los pasos siguientes.
+
+```zsh
+source .venv/bin/activate
+python -c 'import secrets; print(secrets.token_urlsafe(50))'
+python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+```
+
+En esa misma terminal, carga la conexión directa y pega las claves cuando el comando las pida. El sembrado pedirá contraseñas de al menos 15 caracteres para las cinco cuentas. David usa el usuario `lucia`. Registra su secreto TOTP en el autenticador si vas a probar Administración.
+
+```zsh
+(
+  set -e
+  export SAFARI_PRODUCTION=1 SAFARI_TERMINAL_DEMO=1
+  read -rs 'SAFARI_DEMO_DATABASE_URL?Conexión directa de Neon de la demo: '; echo
+  read -rs 'DJANGO_SECRET_KEY?Clave de Django de la demo: '; echo
+  read -rs 'SAFARI_MFA_KEY?Clave Fernet de la demo: '; echo
+  export SAFARI_DEMO_DATABASE_URL DJANGO_SECRET_KEY SAFARI_MFA_KEY
+  python manage.py migrate
+  python manage.py sembrar_safari
+  python manage.py configurar_mfa lucia
+)
+```
+
+Guarda y publica el cambio en la rama de Preview.
+
+```bash
+git status --short
+git add -A
+git commit -m "Agregar terminal de tarjetas de Safari"
+git push origin HEAD:safari-tarjetas
+```
+
+En Vercel abre **Settings → Environment Variables**. Elige **Preview** y limita estas cuatro variables a la rama `safari-tarjetas`.
+
+| Variable | Valor |
+| --- | --- |
+| `SAFARI_TERMINAL_DEMO` | `1` |
+| `SAFARI_DEMO_DATABASE_URL` | Conexión agrupada del proyecto Neon de la demo |
+| `DJANGO_SECRET_KEY` | Clave de Django generada para la demo |
+| `SAFARI_MFA_KEY` | Clave Fernet usada para registrar el autenticador de David |
+
+Habilita las variables del sistema en Vercel y **Vercel Authentication** para Preview en **Settings → Deployment Protection**. Abre **Deployments**, elige el despliegue de `safari-tarjetas` y pulsa **Redeploy** para aplicar las variables. Abre `/terminal/` en la URL de esa Preview.

@@ -195,7 +195,9 @@ document.querySelector(".skip").addEventListener("click", (event) => {
 
 async function iniciar() {
   try {
-    aplicarEstado(await cargarEstado());
+    const puntoInicial = document.querySelector("#bloquear-terminal")
+      ? new URLSearchParams(location.search).get("punto") : null;
+    aplicarEstado(await cargarEstado("", puntoInicial));
     actualizarContexto();
     await mostrar(location.hash.slice(1));
   } catch (error) {

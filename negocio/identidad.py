@@ -38,7 +38,7 @@ def mfa_necesario(usuario):
     cuenta_exenta = settings.MFA_EXEMPT_ACCOUNT
     if cuenta_exenta and usuario.username.lower() == cuenta_exenta:
         return False
-    return bool(usuario.semilla_mfa) or settings.MFA_LOCAL or not settings.LOCAL
+    return bool(usuario.semilla_mfa) or settings.MFA_LOCAL or not (settings.LOCAL or settings.TERMINAL_DEMO)
 
 
 def cifrador_mfa():

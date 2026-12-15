@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from . import models as db
 from .auditoria import registrar_evento
+from .cajas import cajas_del_operador
 from .contratos import (
     Actor, Borrador, Confirmacion, LineaEntrada, LineaRevisada, PagoDeclarado, PedidoEntrada, Preparacion, Revision,
 )
@@ -159,8 +160,8 @@ def revisar_pedido(actor: Actor, pedido: PedidoEntrada, pago: PagoDeclarado | No
     """Recalcula precios, subtotal, total y vuelto desde el catálogo vigente."""
     exigir_permiso(actor, "confirmar", pedido.punto_id)
     _buscar_borrador(pedido)
-    if not db.Caja.objects.filter(cajero_id=actor.usuario_id, punto_id=pedido.punto_id, abierta=True,
-                                  jornada__fecha=timezone.localdate(), jornada__abierta=True).exists():
+    if not cajas_del_operador(actor).filter(punto_id=pedido.punto_id, abierta=True,
+                                           jornada__fecha=timezone.localdate(), jornada__abierta=True).exists():
         raise Conflicto("Abre tu caja para la jornada de hoy antes de confirmar.")
     revisadas, _ = _datos_pedido(pedido, completo=True)
     return _revision(revisadas, pedido.naturaleza, pago)
@@ -195,7 +196,7 @@ def confirmar_pedido(actor: Actor, caja_id: int, pedido: PedidoEntrada, pago: Pa
         clave = UUID(clave)
     except (TypeError, ValueError, AttributeError):
         raise OperacionInvalida("La clave de confirmación no es válida.") from None
-    caja = db.Caja.objects.select_for_update().get(pk=caja_id, cajero_id=actor.usuario_id, punto_id=pedido.punto_id)
+    caja = cajas_del_operador(actor).select_for_update().get(pk=caja_id, punto_id=pedido.punto_id)
     contenido = asdict(pedido)
     # Conserva la huella de las confirmaciones anteriores a las preparaciones separadas.
     for linea in contenido["lineas"]:

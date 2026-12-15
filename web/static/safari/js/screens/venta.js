@@ -1,4 +1,5 @@
 import { accion, ErrorRed, operar } from "../api.js";
+import { simularCajon } from "../cajon.js";
 import { icon } from "../icons.js";
 import { tipos } from "../dominio.js";
 import {
@@ -366,6 +367,7 @@ async function confirmar(panel, sincronizar, pedido) {
     return;
   }
   vaciarCarrito(intento.pedido.punto);
+  if (intento.pago?.medio === "efectivo") await simularCajon("Cobro en efectivo registrado.");
   try {
     await sincronizar();
   } catch (error) {

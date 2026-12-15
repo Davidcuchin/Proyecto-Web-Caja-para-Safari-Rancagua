@@ -1,0 +1,85 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block titulo %}Terminal en espera{% endblock %}
+{% block estilos %}
+<link rel="stylesheet" href="{% static 'safari/css/terminal.css' %}">
+{% endblock %}
+{% block cuerpo %}
+<div class="terminal-kiosco">
+  <header class="terminal-cabecera">
+    <div class="terminal-marca">
+      <img src="{% static 'safari/img/logo-safari.png' %}" alt="" width="34" height="44">
+      <span>Parque Safari<small>Punto de venta</small></span>
+    </div>
+  </header>
+  <main class="terminal-principal">
+    <section class="terminal-lector" aria-labelledby="titulo-terminal">
+      <div class="terminal-estado {% if caja_abierta %}es-abierta{% endif %}">
+        <i aria-hidden="true"></i>{% if caja_abierta %}Caja abierta{% else %}Caja cerrada{% endif %}
+      </div>
+      <h1 id="titulo-terminal">Terminal <em>en espera</em></h1>
+      <p class="terminal-indicacion">{% if form %}Confirma tu identidad para acceder al punto de venta.{% elif caja_abierta %}Pasa tu credencial para continuar en {{ caja_abierta.punto.nombre }}.{% else %}Elige tu credencial y pásala por el lector para iniciar el turno.{% endif %}</p>
+      <div class="lector-conjunto">
+        <div class="terminal-dispositivo" data-lector aria-hidden="true">
+          <span class="lector-luz"></span><i class="ondas-nfc"></i><span class="lector-ranura"></span>
+        </div>
+        <div class="lector-pie"><strong>Lector de tarjetas</strong><span role="status" data-lectura>{% if form %}Credencial detectada{% else %}Esperando credencial{% endif %}</span></div>
+      </div>
+    </section>
+    <section class="terminal-cuentas" aria-label="Tarjetas de la terminal">
+    {% if error %}<p class="feedback" role="alert">{{ error }}</p>{% endif %}
+    {% if form %}
+    <div class="terminal-acceso">
+      <a class="terminal-volver" href="{% url 'terminal' %}">← Volver a las tarjetas</a>
+      <div>
+        <span class="terminal-rol">{{ tarjeta.get_rol_display }}</span>
+        <h2>{{ tarjeta.nombre }}</h2>
+      </div>
+      <form method="post" action="{% url 'terminal-pasar' %}" class="stack">
+        {% csrf_token %}
+        <input type="hidden" name="validar" value="1">
+        <input type="hidden" name="cuenta" value="{{ tarjeta.username }}">
+        {% if form.non_field_errors %}<div class="feedback" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% if form.contrasena.errors %}<div class="feedback" role="alert">{{ form.contrasena.errors }}</div>{% endif %}
+        <label>{{ form.contrasena.label }}{{ form.contrasena }}</label>
+        {% if pide_codigo %}
+          {% if form.codigo.errors %}<div class="feedback" role="alert">{{ form.codigo.errors }}</div>{% endif %}
+          <label>{{ form.codigo.label }}{{ form.codigo }}</label>
+        {% endif %}
+        <button type="submit">Confirmar acceso</button>
+      </form>
+    </div>
+    {% else %}
+    {% if tarjetas %}
+    <form class="terminal-carrusel" data-tarjetas data-espera="{% url 'terminal' %}" method="post" action="{% url 'terminal-pasar' %}">
+      {% csrf_token %}
+      <div class="terminal-escena" data-escena>
+        {% for cuenta in tarjetas %}
+        <button type="submit" class="credencial tarjeta-{{ cuenta.rol }}" name="cuenta" value="{{ cuenta.username }}" data-nombre="{{ cuenta.nombre }}" data-rol="{{ cuenta.get_rol_display }}" aria-label="Pasar tarjeta de {{ cuenta.nombre }}, {{ cuenta.get_rol_display }}">
+          <span class="credencial-ranura" aria-hidden="true"></span>
+          <span class="credencial-marca">Parque Safari<i class="ondas-nfc" aria-hidden="true"></i></span>
+          <span class="credencial-fauna" aria-hidden="true"></span>
+          <span class="credencial-persona"><strong>{{ cuenta.nombre }}</strong><small>{{ cuenta.get_rol_display }}</small></span>
+          <span class="credencial-serie" aria-hidden="true"><span>PS · {{ cuenta.pk|stringformat:"04d" }}</span><i></i></span>
+        </button>
+        {% endfor %}
+      </div>
+      <div class="terminal-controles" data-controles hidden>
+        <div class="terminal-navegacion" role="group" aria-label="Cambiar de credencial">
+          <button class="flecha" type="button" data-anterior aria-label="Tarjeta anterior">←</button>
+          <span class="cuenta-tarjetas" aria-hidden="true"><b data-indice>01</b> / {{ tarjetas|length|stringformat:"02d" }}</span>
+          <button class="flecha" type="button" data-siguiente aria-label="Tarjeta siguiente">→</button>
+        </div>
+        <button class="terminal-pasar" type="button" data-pasar>Pasar tarjeta <span aria-hidden="true">↗</span></button>
+        <span class="solo-lectores" role="status" data-anuncio></span>
+      </div>
+    </form>
+    {% else %}
+      <p class="muted">Carga las cuentas ficticias para usar las tarjetas.</p>
+    {% endif %}
+    {% endif %}
+    </section>
+  </main>
+</div>
+<script type="module" src="{% static 'safari/js/terminal.js' %}"></script>
+{% endblock %}

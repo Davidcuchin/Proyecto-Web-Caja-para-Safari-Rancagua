@@ -4,6 +4,7 @@ import os
 import time
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -34,16 +35,31 @@ def origen(request):
         return "origen-desconocido"
 
 
+def abrir_sesion_web(request, usuario):
+    login(request, usuario, backend="django.contrib.auth.backends.ModelBackend")
+    ahora = int(time.time())
+    request.session.update({"inicio": ahora, "actividad": ahora, "confirmada": ahora,
+                            "version": usuario.version_sesion})
+
+
+def terminal_bloqueada(request):
+    return settings.TERMINAL_DEMO and bool(request.session.get("terminal_bloqueada"))
+
+
 @never_cache
 @login_required
 @require_safe
 def operacion(request):
-    return render(request, "web/operacion.html")
+    if terminal_bloqueada(request):
+        return redirect("terminal")
+    return render(request, "web/operacion.html", {"terminal_demo": settings.TERMINAL_DEMO})
 
 
 @never_cache
 @require_http_methods(["GET", "HEAD", "POST"])
 def acceso(request):
+    if settings.TERMINAL_DEMO:
+        return redirect("terminal")
     if request.user.is_authenticated:
         return redirect("operacion")
     form = AccesoForm(request.POST if request.method == "POST" else None)
@@ -55,10 +71,7 @@ def acceso(request):
             form.add_error(None, str(exc))
         else:
             usuario = Usuario.objects.get(pk=sesion.usuario_id)
-            login(request, usuario, backend="django.contrib.auth.backends.ModelBackend")
-            ahora = int(time.time())
-            request.session.update({"inicio": ahora, "actividad": ahora, "confirmada": ahora,
-                                    "version": usuario.version_sesion})
+            abrir_sesion_web(request, usuario)
             return redirect("operacion")
     return render(request, "web/acceso.html", {"form": form})
 
