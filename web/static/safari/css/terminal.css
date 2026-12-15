@@ -167,7 +167,8 @@ button.credencial:not(:disabled):hover { filter: none; }
 .terminal-acceso h2 { color: var(--tinta); font: normal 38px Georgia, serif; }
 .terminal-acceso input { background: #fffdf6; }
 .terminal-acceso form { display: grid; gap: 14px; }
-.terminal-acceso form button { background: var(--tinta); color: #fff; }
+.terminal-acceso button[type="submit"],
+.terminal-acceso .numerico-grid button:not(.numerico-funcion) { background: var(--tinta); color: #fff; }
 .terminal-volver, .terminal-rol { font-size: 13px; color: #53604e; }
 .terminal-volver { justify-self: start; }
 @media (max-width: 720px) {
