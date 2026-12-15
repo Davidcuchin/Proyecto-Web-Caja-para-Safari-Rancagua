@@ -13,7 +13,7 @@ export const teclado = `
     </div>
   </aside>`;
 
-export function conectarTeclado(root, campoActual) {
+export function conectarTeclado(root, campoActual, { conservarCeros = false } = {}) {
   const teclado = root.querySelector("[data-teclado]");
   teclado.addEventListener("pointerdown", (event) => {
     if (event.target.closest("[data-tecla]")) event.preventDefault();
@@ -26,12 +26,21 @@ export function conectarTeclado(root, campoActual) {
     if (tecla === "limpiar") campo.value = "";
     else if (tecla === "borrar") campo.value = anterior.slice(0, -1);
     else {
-      const siguiente = (anterior + tecla).replace(/^0+(?=\d)/, "");
-      if (!/^\d+$/.test(siguiente) || Number(siguiente) > Number(campo.max)) return;
+      const entrada = anterior + tecla;
+      const siguiente = conservarCeros ? entrada : entrada.replace(/^0+(?=\d)/, "");
+      if (!/^\d+$/.test(siguiente)) return;
+      if (conservarCeros ? siguiente.length > campo.maxLength : Number(siguiente) > Number(campo.max)) return;
       campo.value = siguiente;
     }
     campo.dispatchEvent(new Event("input", { bubbles: true }));
   });
+}
+
+for (const destino of document.querySelectorAll("[data-teclado-codigo]")) {
+  const codigo = destino.closest("form").elements.codigo;
+  codigo.inputMode = "none";
+  destino.innerHTML = teclado;
+  conectarTeclado(destino, () => codigo, { conservarCeros: true });
 }
 
 export const botonNumerico = (etiqueta) =>

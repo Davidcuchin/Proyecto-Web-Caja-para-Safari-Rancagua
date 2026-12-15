@@ -63,8 +63,22 @@
 .quantity :focus-visible { outline-offset: -4px; }
 .line-summary .price-action { padding: 4px 1px; font-size: 11px; line-height: 1.12; justify-self: center; text-align: left; }
 .price-action .icon { width: 15px; height: 15px; }
-.observation { margin-top: 4px; font-size: 11px; }
-.observation input { background: var(--bg); }
+.observacion-accion {
+  width: 100%; justify-content: space-between; margin-top: 6px;
+  text-align: left; overflow-wrap: anywhere;
+}
+.observacion-accion small, .preparacion-notas small { display: block; color: var(--muted); font-weight: 550; }
+.observacion-accion .icon { width: 16px; height: 16px; }
+dialog.dialogo-observaciones { width: min(620px, calc(100% - 28px)); }
+.observacion-opciones .opcion-tactil { min-height: 48px; }
+.preparacion-notas { min-width: 0; }
+.preparacion-notas summary {
+  min-height: 44px; padding: 10px 12px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+  color: var(--green); font-weight: 700; overflow-wrap: anywhere;
+}
+.preparacion-notas[open] { grid-column: 1 / -1; }
+.preparacion-notas fieldset { margin-top: 8px; }
 .order-flow { display: grid; gap: 7px; padding-top: 8px; flex: none; }
 .checkout { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding-top: 6px; border-top: 1px solid var(--line); }
 .checkout button { min-height: 59px; }

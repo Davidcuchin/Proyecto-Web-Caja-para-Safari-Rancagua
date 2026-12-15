@@ -39,7 +39,8 @@
   <form class="stack">
     <h2 id="titulo-reauth">Confirma tu identidad</h2>
     <label>Contraseña<input name="contrasena" type="password" autocomplete="current-password" required></label>
-    <label>Código de autenticación<input name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></label>
+    <label>Código de autenticación<input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
+    {% include "web/teclado_codigo.html" %}
     <p data-error class="feedback" role="alert" hidden></p>
     <div class="row actions"><button class="soft" type="button" data-cancelar>Volver</button><button type="submit">Confirmar</button></div>
   </form>

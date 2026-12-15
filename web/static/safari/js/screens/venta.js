@@ -17,6 +17,12 @@ import { abrirNumero, conectarTeclado, teclado } from "../teclado.js";
 const ordenes = { popular: "Más vendidos", nombre: "Nombre A–Z", menor: "Menor precio", mayor: "Mayor precio" };
 const categorias = { "": "Todos", elaborado: "Cocina", terminado: "Barra", actividad: "Actividades" };
 const etiquetas = { elaborado: "Preparación en cocina", terminado: "Entrega en barra", actividad: "Actividad" };
+const opcionesHamburguesa = [
+  "Sin tomate", "Sin lechuga", "Sin cebolla", "Sin pepinillos", "Sin queso", "Sin tocino",
+  "Sin mayonesa", "Sin kétchup", "Sin mostaza", "Sin salsa de la casa", "Salsas aparte",
+];
+const opcionesPapas = ["Sin sal", "Sin mayonesa", "Sin kétchup", "Sin mostaza", "Salsas aparte"];
+const opcionesCocina = ["Sin sal añadida", "Sin condimentos", "Sin salsas", "Salsas aparte"];
 
 function productosFiltrados() {
   const { busqueda, categoria, orden } = estado.catalogo;
@@ -64,8 +70,9 @@ function filaPedido(linea) {
       <b data-subtotal>${dinero(linea.subtotal)}</b>
     </div>
     ${linea.tipo === "elaborado" ? `<div class="notas-linea">
-      ${separadas ? "" : `<label class="observation">Observación<input data-nota maxlength="200"
-        value="${esc(linea.nota)}" aria-label="Observación de ${nombre}" placeholder="Ej. sin mayonesa"></label>`}
+      ${separadas ? "" : `<button class="soft observacion-accion" type="button" data-editar-nota
+        data-foco="observacion-${id}" aria-haspopup="dialog" aria-label="Observaciones de ${nombre}">
+        <span>Observaciones${linea.nota ? `<small>${esc(linea.nota)}</small>` : ""}</span>${icon("arrow")}</button>`}
       <div><button class="quiet" type="button" data-separar data-foco="preparaciones-${id}" ${linea.cantidad < 2 ? "hidden" : ""}>
         ${separadas ? `Editar ${separadas} preparaciones` : "Separar preparaciones"}</button></div>
     </div>` : ""}
@@ -114,6 +121,42 @@ function cambiarCantidad(pedido, linea, valor) {
   linea.cantidad = valor;
 }
 
+function selectorObservaciones(nombre, nota = "") {
+  const producto = normalizar(nombre);
+  const opciones = producto.includes("hamburguesa") ? opcionesHamburguesa
+    : producto.includes("papas fritas") ? opcionesPapas : opcionesCocina;
+  const conocidas = new Map(opciones.map((opcion) => [normalizar(opcion), opcion]));
+  const partes = nota.split(",").map((parte) => conocidas.get(normalizar(parte.trim())));
+  const anterior = nota && !partes.every(Boolean) ? [nota] : [];
+  const seleccionadas = new Set(anterior.length ? anterior : partes);
+  return `<fieldset class="grupo-eleccion" data-observaciones data-nota-original="${esc(nota)}">
+    <legend>Indicaciones para cocina</legend>
+    <div class="opciones-tactiles observacion-opciones">${[...opciones, ...anterior].map((texto) => `
+      <label class="opcion-tactil"><input type="checkbox" value="${esc(texto)}"
+        ${seleccionadas.has(texto) ? "checked" : ""}>${esc(texto)}</label>`).join("")}</div>
+  </fieldset>`;
+}
+
+function observacionElegida(grupo) {
+  const opciones = [...grupo.querySelectorAll('input[type="checkbox"]')];
+  if (opciones.every((opcion) => opcion.checked === opcion.defaultChecked)) return grupo.dataset.notaOriginal;
+  return opciones.filter((opcion) => opcion.checked).map((opcion) => opcion.value).join(", ");
+}
+
+function editarObservacion(panel, pedido, linea) {
+  const producto = detalleCarrito(pedido).find((item) => item.oferta === linea.oferta);
+  abrirDialogo(`Observaciones de ${producto.nombre}`, `<form class="stack">
+    ${selectorObservaciones(producto.nombre, linea.nota)}
+    ${errorCampo}<div class="row actions">${cancelar}<button type="submit">Guardar observaciones</button></div>
+  </form>`, (dialog) => desdeDialogo(dialog, (form) => {
+    const nota = observacionElegida(form.querySelector("[data-observaciones]"));
+    if (nota.length > 200) return mostrarError(form, "La observación admite hasta 200 caracteres.");
+    linea.nota = nota;
+    dialog.close();
+    pintarPedido(panel);
+  }), "dialogo-observaciones");
+}
+
 function editarPreparaciones(panel, pedido, linea) {
   const nombre = detalleCarrito(pedido).find((item) => item.oferta === linea.oferta).nombre;
   const grupos = linea.preparaciones?.length ? linea.preparaciones : [
@@ -122,7 +165,8 @@ function editarPreparaciones(panel, pedido, linea) {
   ];
   const fila = ({ cantidad, observacion }) => `<div class="fields three" data-preparacion>
     <label>Unidades<input name="cantidad" type="number" inputmode="none" min="1" max="999" step="1" value="${cantidad}" required></label>
-    <label>Observación<input name="observacion" maxlength="200" value="${esc(observacion)}" placeholder="Ej. sin cebolla"></label>
+    <details class="preparacion-notas"><summary>Observaciones <small data-resumen-nota>${esc(observacion)}</small></summary>
+      ${selectorObservaciones(nombre, observacion)}</details>
     <div class="row"><button class="quiet" type="button" data-quitar-preparacion>Quitar grupo</button></div>
   </div>`;
   abrirDialogo(`Preparaciones de ${nombre}`, `<form class="paso-layout"><div class="stack paso-principal">
@@ -148,11 +192,15 @@ function editarPreparaciones(panel, pedido, linea) {
       lista.querySelectorAll("[data-quitar-preparacion]").forEach((control) => { control.disabled = cantidades.length === 1; });
       mostrarError(form, "");
     };
-    form.addEventListener("input", actualizar);
+    form.addEventListener("input", (event) => {
+      const grupo = event.target.closest("[data-observaciones]");
+      if (grupo) grupo.closest("details").querySelector("[data-resumen-nota]").textContent = observacionElegida(grupo);
+      actualizar();
+    });
     agregar.addEventListener("click", () => {
       lista.insertAdjacentHTML("beforeend", fila({ cantidad: 1, observacion: "" }));
       actualizar();
-      lista.lastElementChild.querySelector('[name="observacion"]').focus();
+      lista.lastElementChild.querySelector("summary").focus();
     });
     lista.addEventListener("click", (event) => {
       const quitar = event.target.closest("[data-quitar-preparacion]");
@@ -164,8 +212,11 @@ function editarPreparaciones(panel, pedido, linea) {
     desdeDialogo(dialog, () => {
       const preparaciones = [...lista.querySelectorAll("[data-preparacion]")].map((grupo) => ({
         cantidad: grupo.querySelector('[name="cantidad"]').valueAsNumber,
-        observacion: grupo.querySelector('[name="observacion"]').value.trim(),
+        observacion: observacionElegida(grupo.querySelector("[data-observaciones]")),
       }));
+      if (preparaciones.some((grupo) => grupo.observacion.length > 200)) {
+        return mostrarError(form, "La observación de cada grupo admite hasta 200 caracteres.");
+      }
       const total = sumar(preparaciones, (grupo) => grupo.cantidad);
       if (total > 999) return mostrarError(form, "El producto admite hasta 999 unidades.");
       cambiarCantidad(pedido, linea, total);
@@ -481,6 +532,7 @@ function conectarPedido(panel, sincronizar) {
       panel.querySelector(".remove, [data-revisar]:enabled")?.focus();
     }
     if (control.hasAttribute("data-precio")) pedirPrecio(panel, pedido, linea, sincronizar);
+    if (control.hasAttribute("data-editar-nota")) editarObservacion(panel, pedido, linea);
     if (control.hasAttribute("data-separar")) editarPreparaciones(panel, pedido, linea);
     if (control.hasAttribute("data-numero")) {
       const producto = detalleCarrito(pedido).find((item) => item.oferta === linea.oferta);
@@ -495,17 +547,6 @@ function conectarPedido(panel, sincronizar) {
       pintarPedido(panel);
     }
   });
-  panel.addEventListener("input", (event) => {
-    const input = event.target;
-    if (!(input instanceof HTMLInputElement)) return;
-    const fila = input.closest("[data-linea]");
-    if (!fila) return;
-    const pedido = carrito();
-    const linea = pedido.lineas.find((item) => item.oferta === fila.dataset.linea);
-    if (pedido.intento) input.value = linea.nota;
-    else linea.nota = input.value;
-  });
-
 }
 
 export function venta(root, sincronizar) {

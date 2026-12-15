@@ -107,6 +107,20 @@ button.punto-control:not(:disabled)::after {
 .tarjeta-acceso form { display: grid; gap: 15px; margin: 20px 0 12px; }
 .tarjeta-acceso > a { display: flex; }
 
+.numerico {
+  display: grid; gap: 13px; padding: clamp(12px, 2vw, 20px);
+  background: #f6edce; border: 1px solid var(--line); border-radius: 17px;
+}
+.numerico-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.numerico-grid button {
+  min-height: clamp(48px, 8dvh, 66px); padding: 4px; border-radius: 12px;
+  background: var(--surface); font-size: 22px; font-variant-numeric: tabular-nums;
+}
+.numerico-grid .numerico-funcion { font-size: 13px; background: var(--tint); }
+[data-teclado-codigo] .numerico { padding: 10px; gap: 7px; }
+[data-teclado-codigo] .numerico-grid { gap: 6px; }
+[data-teclado-codigo] .numerico-grid button { min-height: 44px; }
+[autocomplete="one-time-code"] { font-variant-numeric: tabular-nums; letter-spacing: .18em; }
 @media (max-width: 800px) {
   :root { --edge: 16px; --header: 76px; }
   .brand { gap: 7px; }

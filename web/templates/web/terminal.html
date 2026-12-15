@@ -45,6 +45,7 @@
         {% if pide_codigo %}
           {% if form.codigo.errors %}<div class="feedback" role="alert">{{ form.codigo.errors }}</div>{% endif %}
           <label>{{ form.codigo.label }}{{ form.codigo }}</label>
+          {% include "web/teclado_codigo.html" %}
         {% endif %}
         <button type="submit">Confirmar acceso</button>
       </form>

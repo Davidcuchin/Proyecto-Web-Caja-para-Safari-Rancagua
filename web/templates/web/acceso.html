@@ -11,6 +11,7 @@
       {% for campo in form %}
         {% if campo.errors %}<div class="feedback" role="alert">{{ campo.errors }}</div>{% endif %}
         <label>{{ campo.label }}{{ campo }}{% if campo.name == "codigo" %}<small>Para cuentas con segundo factor</small>{% endif %}</label>
+        {% if campo.name == "codigo" %}{% include "web/teclado_codigo.html" %}{% endif %}
       {% endfor %}
       <button type="submit">Ingresar</button>
     </form>
