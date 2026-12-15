@@ -22,7 +22,7 @@ En las pruebas de concurrencia, usa un PostgreSQL de prueba separado con permiso
 
 ## Terminal de tarjetas en Vercel
 
-La terminal de tarjetas se activa en una Preview de Vercel con sus propios datos ficticios. Usa la rama `safari-tarjetas` para esa Preview y una base vacía en un proyecto Neon aparte. En Neon, copia ambas conexiones desde **Connect**. Usa la directa para preparar la base y la agrupada para Vercel.
+La terminal de tarjetas usa datos ficticios de un proyecto Neon separado. Puedes probarla en una Preview con la rama `safari-tarjetas` y luego publicarla en el dominio principal. En Neon, copia ambas conexiones desde **Connect**. Usa la directa para preparar la base y la agrupada para Vercel.
 
 Desde `safari-pos`, genera dos claves nuevas y consérvalas para los pasos siguientes.
 
@@ -67,3 +67,19 @@ En Vercel abre **Settings → Environment Variables**. Elige **Preview** y limit
 | `SAFARI_MFA_KEY` | Clave Fernet usada para registrar el autenticador de David |
 
 Habilita las variables del sistema en Vercel y **Vercel Authentication** para Preview en **Settings → Deployment Protection**. Abre **Deployments**, elige el despliegue de `safari-tarjetas` y pulsa **Redeploy** para aplicar las variables. Abre `/terminal/` en la URL de esa Preview.
+
+### Abrir la baraja en el dominio principal
+
+En **Settings → Environment Variables**, añade estas entradas con alcance **Production** antes de publicar en `main`.
+
+| Variable | Valor |
+| --- | --- |
+| `SAFARI_TERMINAL_DEMO` | `1` |
+| `SAFARI_DEMO_DATABASE_URL` | La misma conexión agrupada de Neon de la Preview |
+| `SAFARI_DEMO_MFA_KEY` | El mismo valor que `SAFARI_MFA_KEY` de la Preview de `safari-tarjetas` |
+
+La configuración de la demo toma su base de `SAFARI_DEMO_DATABASE_URL` y su cifrado MFA de `SAFARI_DEMO_MFA_KEY`. Conserva las entradas de Production para `DATABASE_URL`, `DJANGO_SECRET_KEY` y `SAFARI_MFA_KEY`. Si usas la misma base para la Preview y el dominio principal, ambos compartirán los datos ficticios, incluidas las cajas y ventas.
+
+En **Settings → Deployment Protection**, **Standard Protection** permite que el dominio de producción abra sin iniciar sesión en Vercel. La terminal sigue pidiendo credenciales al iniciar la operación y David sigue usando el autenticador.
+
+Publica los cambios desde la rama `main`. Al completarse el despliegue de Production, abre el dominio del Overview en una ventana privada para ver la baraja.

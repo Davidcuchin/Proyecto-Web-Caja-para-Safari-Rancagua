@@ -98,6 +98,7 @@ class FlujosPOS(TestCase):
         pasar = reverse("terminal-pasar")
         bloquear = reverse("terminal-bloquear")
 
+        self.assertRedirects(cliente.get("/"), reverse("terminal"))
         self.assertContains(cliente.get(reverse("terminal")), "Caja cerrada")
         self.assertContains(cliente.post(pasar, {"cuenta": "cajero"}), 'name="contrasena"')
         self.assertEqual(self.estado(cliente).status_code, 401)

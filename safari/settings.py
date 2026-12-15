@@ -8,6 +8,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 EN_VERCEL = os.environ.get("VERCEL") == "1"
+ENTORNO_VERCEL = os.environ.get("VERCEL_ENV")
 LOCAL = not EN_VERCEL and os.environ.get("SAFARI_PRODUCTION") != "1"
 if LOCAL and (BASE_DIR / ".env").is_file():
     for entry in (BASE_DIR / ".env").read_text().splitlines():
@@ -17,7 +18,7 @@ if LOCAL and (BASE_DIR / ".env").is_file():
 
 DEBUG = LOCAL and os.environ.get("DJANGO_DEBUG", "1") == "1"
 TERMINAL_DEMO = os.environ.get("SAFARI_TERMINAL_DEMO") == "1" and (
-    not EN_VERCEL or os.environ.get("VERCEL_ENV") == "preview"
+    not EN_VERCEL or ENTORNO_VERCEL in {"preview", "production"}
 )
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
@@ -65,6 +66,12 @@ PASSWORD_HASHERS = [
 ]
 MFA_LOCAL = os.environ.get("SAFARI_MFA_LOCAL") == "1"
 MFA_ENCRYPTION_KEY = os.environ.get("SAFARI_MFA_KEY", "")
+if TERMINAL_DEMO:
+    clave_demo = os.environ.get("SAFARI_DEMO_MFA_KEY")
+    if clave_demo:
+        MFA_ENCRYPTION_KEY = clave_demo
+    elif EN_VERCEL and ENTORNO_VERCEL == "production":
+        raise ImproperlyConfigured("Configura SAFARI_DEMO_MFA_KEY con la clave Fernet de la demo.")
 MFA_EXEMPT_ACCOUNT = os.environ.get("SAFARI_MFA_EXEMPT_ACCOUNT", "").strip().lower()
 SESSION_COOKIE_AGE = 8 * 60 * 60
 if TERMINAL_DEMO:

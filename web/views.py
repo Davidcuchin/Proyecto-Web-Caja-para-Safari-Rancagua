@@ -6,7 +6,7 @@ import time
 from django import forms
 from django.conf import settings
 from django.contrib.auth import login, logout
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
@@ -47,11 +47,12 @@ def terminal_bloqueada(request):
 
 
 @never_cache
-@login_required
 @require_safe
 def operacion(request):
-    if terminal_bloqueada(request):
+    if settings.TERMINAL_DEMO and (not request.user.is_authenticated or terminal_bloqueada(request)):
         return redirect("terminal")
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
     return render(request, "web/operacion.html", {"terminal_demo": settings.TERMINAL_DEMO})
 
 
