@@ -300,6 +300,27 @@ class FlujosPOS(TestCase):
                 self.assertEqual(db.AvisoPedido.objects.count(), 0)
                 self.assertEqual(visitante.post(ruta, datos, **cabeceras).json()["estado"], "listo")
 
+    def test_cocina_conserva_comanda_lista_si_falla_el_servicio_de_avisos(self):
+        cajero = self.cliente("cajero")
+        _, caja = self.abrir(cajero)
+        venta = self.operar(cajero, "confirmar", self.solicitud_confirmar(cajero, caja, self.pedido()))
+        pedido_id = venta["pedido_id"]
+        db.AvisoPedido.objects.create(pedido_id=pedido_id, endpoint="https://fcm.googleapis.com/fcm/send/prueba")
+        chef = self.cliente("chef")
+        enlace = venta["comprobante"]["enlace"] + "estado/"
+
+        with patch("negocio.atencion.enviar_avisos", side_effect=RuntimeError("Proveedor de prueba no disponible")) as enviar:
+            with self.assertLogs(level="ERROR"):
+                with self.captureOnCommitCallbacks(execute=True):
+                    comanda = self.operar(chef, "preparar", {"folio": f"{pedido_id}-COCINA"})
+            self.assertTrue(comanda["listo"])
+            self.assertEqual(Client().get(enlace).json()["estado"], "listo")
+            with self.captureOnCommitCallbacks(execute=True):
+                for linea in db.Linea.objects.filter(pedido_id=pedido_id):
+                    self.operar(cajero, "entregar", {"linea": linea.pk, "cantidad": linea.cantidad})
+            self.assertEqual(Client().get(enlace).json()["estado"], "entregado")
+            enviar.assert_called_once_with(pedido_id)
+
     def test_precio_obsoleto_y_rollback(self):
         cajero = self.cliente("cajero")
         _, caja = self.abrir(cajero)

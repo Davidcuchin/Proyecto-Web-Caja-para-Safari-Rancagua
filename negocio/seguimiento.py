@@ -114,9 +114,12 @@ class _SesionPush(Session):
 
 
 def enviar_avisos(pedido_id):
-    avisos = db.AvisoPedido.objects.filter(pedido_id=pedido_id)
     vapid = _vapid(settings.SAFARI_PUSH_PRIVATE_KEY, settings.SAFARI_PUSH_CONTACT)
     if vapid is None:
+        return
+    avisos = db.AvisoPedido.objects.filter(pedido_id=pedido_id).order_by("pk")
+    destinatarios = list(avisos)
+    if not destinatarios:
         return
     pedido = db.Pedido.objects.select_related("punto").get(pk=pedido_id)
     if pedido.estado != "confirmado" or pedido.entrega_completa or timezone.now() - pedido.confirmado >= VIGENCIA:
@@ -126,14 +129,17 @@ def enviar_avisos(pedido_id):
     cuerpo = (f"Puedes retirarlo en barra · {pedido.punto.nombre}." if pedido.modalidad == "retiro"
               else "Cocina terminó tu pedido. Te lo llevaremos a la mesa.")
     with _SesionPush() as sesion:
-        for aviso in avisos.order_by("pk"):
+        for aviso in destinatarios:
             mensaje = json.dumps({"titulo": f"Tu pedido #{pedido_id} está listo", "cuerpo": cuerpo,
                                    "ruta": aviso.ruta, "pedido": pedido_id})
             try:
                 webpush({"endpoint": aviso.endpoint, "keys": {"p256dh": aviso.p256dh, "auth": aviso.auth}},
                         data=mensaje, vapid_private_key=vapid, vapid_claims={"sub": settings.SAFARI_PUSH_CONTACT},
                         requests_session=sesion, timeout=3, ttl=600)
-            except (RequestException, WebPushException, ValueError):
-                logger.warning("No se pudo entregar un aviso del pedido %s.", pedido_id)
+            except WebPushException as error:
+                estado = error.response.status_code if error.response is not None else "sin respuesta"
+                logger.warning("Web Push no aceptó el aviso del pedido %s (%s).", pedido_id, estado)
+            except (RequestException, VapidException, ValueError) as error:
+                logger.warning("Falló el aviso del pedido %s (%s).", pedido_id, type(error).__name__)
             finally:
                 aviso.delete()

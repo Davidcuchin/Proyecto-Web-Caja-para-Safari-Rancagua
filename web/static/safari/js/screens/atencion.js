@@ -1,4 +1,4 @@
-import { accion, operar } from "../api.js";
+import { accion, ErrorRed, operar } from "../api.js";
 import { botonNumerico, vincularCamposNumericos } from "../teclado.js";
 import { destino } from "../dominio.js";
 import {
@@ -101,8 +101,16 @@ export function cocina(root, sincronizar) {
   eventoClick(root.querySelector(".workspace"), "[data-listo]", (button) => {
     const pedido = buscar(estado.pedidos, Number(button.dataset.listo));
     accion(button, async () => {
-      await operar("preparar", { folio: pedido.folioCocina });
-      if (await sincronizar()) cocina(root, sincronizar);
+      try {
+        const comanda = await operar("preparar", { folio: pedido.folioCocina });
+        pedido.listo = comanda.listo;
+      } catch (error) {
+        if (!(error instanceof ErrorRed)) throw error;
+        const actualizado = await Promise.resolve(sincronizar()).catch(() => false);
+        if (!actualizado || !buscar(estado.pedidos, pedido.id)?.listo) throw error;
+      }
+      if (!root.contains(button)) return;
+      cocina(root, sincronizar);
       avisar("Comanda lista.");
     });
   });
