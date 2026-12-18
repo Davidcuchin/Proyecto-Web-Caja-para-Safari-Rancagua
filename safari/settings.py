@@ -97,6 +97,8 @@ if not LOCAL:
         },
     }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 256 * 1024
+SAFARI_PUSH_PRIVATE_KEY = os.environ.get("SAFARI_PUSH_PRIVATE_KEY", "").strip()
+SAFARI_PUSH_CONTACT = os.environ.get("SAFARI_PUSH_CONTACT", "").strip()
 
 
 def _destino_postgres(url):

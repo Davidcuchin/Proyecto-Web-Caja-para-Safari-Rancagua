@@ -17,6 +17,7 @@ from negocio.errores import Conflicto, OperacionInvalida, entero, texto
 from negocio.identidad import actor_de, iniciar_sesion
 
 from .proyecciones import estado_ui
+from .seguimiento import datos_comprobante
 from .session import REAUTENTICACION
 from .views import origen, terminal_bloqueada
 
@@ -127,8 +128,14 @@ def estado(request):
 
 
 def _confirmar(actor, data):
-    return asdict(pedidos.confirmar_pedido(actor, _id(data.get("caja")), _pedido(data.get("pedido")),
-        _pago(data.get("pago")), _str(data.get("clave"), 36), texto(data.get("revision"), 64)))
+    registro = pedidos.confirmar_pedido(actor, _id(data.get("caja")), _pedido(data.get("pedido")),
+        _pago(data.get("pago")), _str(data.get("clave"), 36), texto(data.get("revision"), 64))
+    respuesta = asdict(registro)
+    if registro.naturaleza == "venta":
+        ticket = db.Ticket.objects.select_related("pedido__punto", "pedido__mesa_prevista", "pedido__cobro").get(
+            pedido_id=registro.pedido_id, destino="comprobante")
+        respuesta["comprobante"] = datos_comprobante(ticket)
+    return respuesta
 
 
 def _revisar(actor, data):

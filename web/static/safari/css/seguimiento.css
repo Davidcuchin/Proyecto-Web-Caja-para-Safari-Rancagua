@@ -1,0 +1,33 @@
+.seguimiento {
+  display: grid; gap: 18px; width: min(100% - 28px, 560px);
+  margin: clamp(20px, 5vw, 52px) auto; padding-bottom: 16px;
+}
+.seguimiento-estado {
+  padding: clamp(20px, 6vw, 32px); border-radius: 22px;
+  background: var(--forest); color: #fcf7e7; box-shadow: var(--shadow);
+}
+.seguimiento-estado[data-situacion="listo"] { background: var(--green); }
+.seguimiento-estado[data-situacion="anulado"] { background: #563931; }
+.seguimiento-turno { display: flex; align-items: baseline; gap: 10px; color: #f0dcaf; }
+.seguimiento-turno span { font-weight: 650; }
+.seguimiento-turno strong { font: 600 clamp(35px, 10vw, 54px)/1 Georgia, serif; }
+.seguimiento-progreso { display: grid; gap: 6px; margin-top: 14px; }
+.seguimiento-progreso h1 { color: #fff; font-size: clamp(24px, 7vw, 34px); }
+.seguimiento-destino { margin-top: 19px; padding-top: 12px; border-top: 1px solid #ffffff42; }
+.seguimiento-avisos { display: grid; gap: 7px; padding: 0 3px; }
+.seguimiento-avisos button { width: 100%; min-height: 50px; }
+.seguimiento-avisos p, .seguimiento-conexion { font-size: 14px; }
+.seguimiento-comprobante {
+  padding: clamp(17px, 4vw, 24px); border: 1px solid var(--line); border-radius: 17px;
+  background: var(--surface); box-shadow: var(--shadow);
+}
+.seguimiento-folio { align-items: start; gap: 12px; }
+.seguimiento :is(.seguimiento-folio, .seguimiento-total) { display: flex; justify-content: space-between; }
+.seguimiento-folio p { margin-top: 3px; font-family: ui-monospace, monospace; font-size: .88rem; }
+.seguimiento-folio small { color: var(--muted); text-align: right; }
+.seguimiento-lineas { margin: 12px 0 0; padding-block: 9px; border-block: 1px dashed var(--line); }
+.seguimiento-lineas > div { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding-block: 4px; }
+.seguimiento-lineas dd { margin: 0; white-space: nowrap; }
+.seguimiento-total { gap: 12px; margin-top: 10px; font-weight: 700; }
+.seguimiento-total strong { color: var(--green); font-size: 1.2rem; }
+.seguimiento-total [data-clp] { white-space: nowrap; }

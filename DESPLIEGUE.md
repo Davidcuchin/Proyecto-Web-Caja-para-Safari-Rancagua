@@ -83,3 +83,29 @@ La configuración de la demo toma su base de `SAFARI_DEMO_DATABASE_URL` y su cif
 En **Settings → Deployment Protection**, **Standard Protection** permite que el dominio de producción abra sin iniciar sesión en Vercel. La terminal sigue pidiendo credenciales al iniciar la operación y David sigue usando el autenticador.
 
 Publica los cambios desde la rama `main`. Al completarse el despliegue de Production, abre el dominio del Overview en una ventana privada para ver la baraja.
+
+## Comprobante QR y avisos de cocina
+
+La migración `0003_avisos_pedido` agrega las suscripciones de notificación a la misma base que usa el POS. Para el dominio principal con tarjetas, aplica la migración al proyecto **Neon de la demo**, usando su conexión directa. Conserva el mismo destino que ya usas en `SAFARI_DEMO_DATABASE_URL` de Production.
+
+```zsh
+.venv/bin/python -m pip install -r requirements.txt
+(
+  set -e
+  export VERCEL=0 SAFARI_PRODUCTION=1 SAFARI_TERMINAL_DEMO=1
+  read -rs 'SAFARI_DEMO_DATABASE_URL?URL directa de Neon de la demo: '; echo
+  read -rs 'DJANGO_SECRET_KEY?DJANGO_SECRET_KEY de Production: '; echo
+  export SAFARI_DEMO_DATABASE_URL DJANGO_SECRET_KEY
+  .venv/bin/python manage.py migrate
+)
+.venv/bin/python manage.py generar_clave_push
+```
+
+El último comando imprime la clave privada Web Push. En **Vercel → Settings → Environment Variables**, agrega estas entradas para **Production**.
+
+| Variable | Valor |
+| --- | --- |
+| `SAFARI_PUSH_PRIVATE_KEY` | La clave que imprimió `generar_clave_push` |
+| `SAFARI_PUSH_CONTACT` | Un correo de contacto con el prefijo `mailto:`, por ejemplo `mailto:soporte@example.org` |
+
+El QR y el seguimiento funcionan con cualquiera de las modalidades de venta. El botón para activar las notificaciones aparece si el pedido tiene una comanda pendiente y las dos variables Web Push están configuradas. Para probar, abre el POS en el dominio principal, vende una hamburguesa con **Retiro en barra**, escanea el QR en **Chrome para Android** y pulsa **Avísame cuando esté listo**. Después, marca esa comanda como lista desde Cocina en el mismo dominio. Cada enlace de seguimiento dura 24 horas.

@@ -23,6 +23,9 @@ const opcionesHamburguesa = [
 ];
 const opcionesPapas = ["Sin sal", "Sin mayonesa", "Sin kétchup", "Sin mostaza", "Salsas aparte"];
 const opcionesCocina = ["Sin sal añadida", "Sin condimentos", "Sin salsas", "Salsas aparte"];
+const fechaComprobante = new Intl.DateTimeFormat("es-CL", {
+  dateStyle: "short", timeStyle: "short", timeZone: "America/Santiago",
+});
 
 function productosFiltrados() {
   const { busqueda, categoria, orden } = estado.catalogo;
@@ -425,14 +428,39 @@ async function confirmar(panel, sincronizar, pedido) {
     avisar(`Pedido registrado. Actualización pendiente: ${error.message}`);
   }
   if (panel.isConnected) pintarPedido(panel);
-  abrirDialogo(`Detalle del pedido ${registro.pedido_id}`, `<div class="stack">
-    <p>${dinero(registro.total_clp)} · ${registro.naturaleza === "interno" ? "Consumo interno" :
-      intento.pago.medio === "efectivo" ? "Efectivo" : "Tarjeta"}</p>
+  const comprobante = registro.comprobante;
+  abrirDialogo(`Detalle del pedido ${registro.pedido_id}`, `<div class="resultado-venta">
+    <div class="stack resultado-operacion">
+    <div class="revision-total"><h3>${comprobante ? "Pago confirmado" : "Consumo interno"}</h3>
+      <strong>${dinero(registro.total_clp)}</strong>${comprobante ? `<p>${esc(comprobante.medio)}</p>` : ""}</div>
     ${registro.vuelto_clp !== null ? `<p>Vuelto ${dinero(registro.vuelto_clp)}</p>` : ""}
     <div><h3>Folios del pedido</h3><ul class="list">${registro.folios.map((folio) => `<li>${esc(folio)}</li>`).join("")}</ul></div>
-    <p class="muted">Comprobante interno de operación.</p>
-    <div class="row actions"><button type="button" data-cancelar>Nueva venta</button></div>
-  </div>`);
+    </div>
+    ${comprobante ? mostrarComprobante(comprobante) : ""}
+    <div class="row actions resultado-acciones"><button type="button" data-cancelar>Nueva venta</button></div>
+  </div>`, undefined, comprobante ? "dialogo-comprobante" : "");
+}
+
+function mostrarComprobante(comprobante) {
+  return `<section class="comprobante-venta" aria-labelledby="titulo-boleta">
+    <div class="comprobante-encabezado">
+      <strong>Parque Safari</strong>
+      <h3 id="titulo-boleta">Comprobante simulado</h3>
+      <span>${esc(comprobante.punto)} · ${esc(fechaComprobante.format(new Date(comprobante.fecha)))}</span>
+      <span class="comprobante-folio">${esc(comprobante.folio)}</span>
+    </div>
+    <table aria-label="Productos del comprobante">
+      <thead><tr><th scope="col">Cant.</th><th scope="col">Producto</th><th scope="col">Importe</th></tr></thead>
+      <tbody>${comprobante.lineas.map((linea) => `<tr><td>${linea.cantidad}</td>
+        <td>${esc(linea.nombre)}</td><td>${dinero(linea.importe_clp)}</td></tr>`).join("")}</tbody>
+    </table>
+    <div class="between comprobante-total"><span>Total pagado</span><strong>${dinero(comprobante.total)}</strong></div>
+    <div class="comprobante-seguir">
+      <img src="${esc(comprobante.qr)}" alt="Código QR de seguimiento del pedido ${esc(comprobante.numero)}" width="158" height="158">
+      <strong>Escanea para seguir tu pedido</strong>
+      <a href="${esc(comprobante.enlace)}" target="_blank" rel="noopener noreferrer">Abrir seguimiento</a>
+    </div>
+  </section>`;
 }
 
 function ofrecerReintento(panel, sincronizar, pedido) {

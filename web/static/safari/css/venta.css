@@ -86,6 +86,27 @@ dialog.dialogo-observaciones { width: min(620px, calc(100% - 28px)); }
 .total strong { display: block; color: var(--red); font-size: clamp(23px, 2.25vw, 33px); line-height: 1.08; letter-spacing: -.7px; }
 .order-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
 .mobile-order { display: none; }
+.resultado-venta { display: grid; gap: 18px; align-items: start; }
+dialog.dialogo-comprobante { width: min(810px, calc(100% - 28px)); }
+.dialogo-comprobante .resultado-venta { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
+.resultado-acciones { grid-column: 1 / -1; }
+.resultado-operacion .revision-total { display: grid; gap: 4px; }
+.comprobante-venta {
+  color: var(--forest); background: #fffdf4; border: 1px solid var(--line);
+  border-radius: 10px; padding: 14px 17px; box-shadow: 0 4px 12px #201c141a;
+}
+.comprobante-encabezado { display: grid; gap: 4px; text-align: center; margin-bottom: 10px; }
+.comprobante-encabezado > strong { font: 700 23px/1.05 Georgia, serif; }
+.comprobante-encabezado > span { font-size: 12px; }
+.comprobante-folio { font-family: ui-monospace, monospace; }
+.comprobante-venta th, .comprobante-venta td { padding: 5px 3px; font-size: 12px; }
+.comprobante-venta th { background: transparent; border-top: 1px dashed var(--line); }
+.comprobante-venta :is(th, td):last-child { text-align: right; white-space: nowrap; }
+.comprobante-total { margin-top: 5px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.comprobante-total strong { font-size: 17px; }
+.comprobante-seguir { display: grid; justify-items: center; gap: 5px; padding-top: 9px; text-align: center; }
+.comprobante-seguir img { width: 158px; height: 158px; background: #fff; }
+.comprobante-seguir a { font-size: 13px; font-weight: 650; }
 dialog.dialogo-venta {
   position: fixed; inset: calc(var(--header) + 41px) var(--edge) auto calc(var(--edge) + var(--dock-space));
   margin: 0; width: auto; max-width: none; max-height: calc(100dvh - var(--header) - 55px);
@@ -100,6 +121,7 @@ dialog.dialogo-venta {
 [data-preparacion].fields { grid-template-columns: 78px minmax(0, 1fr); align-items: end; }
 [data-preparacion] .row { grid-column: 1 / -1; }
 @media (max-width: 660px) {
+  .dialogo-comprobante .resultado-venta { grid-template-columns: minmax(0, 1fr); }
   dialog.dialogo-venta { inset: 12px 12px auto; max-height: calc(100dvh - 24px); }
   .dialogo-venta .paso-layout { grid-template-columns: minmax(0, 1fr); }
 }

@@ -135,6 +135,18 @@ class Pedido(models.Model):
         ]
 
 
+class AvisoPedido(models.Model):
+    pedido = models.ForeignKey(Pedido, related_name="avisos", on_delete=models.CASCADE)
+    endpoint = models.CharField(max_length=1024)
+    p256dh = models.CharField(max_length=87)
+    auth = models.CharField(max_length=22)
+    ruta = models.CharField(max_length=100)
+    creado = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["pedido", "endpoint"], name="aviso_pedido_endpoint_unico")]
+
+
 class Linea(models.Model):
     pedido = models.ForeignKey(Pedido, related_name="lineas", on_delete=models.PROTECT)
     oferta = models.ForeignKey(Oferta, on_delete=models.PROTECT)

@@ -1,0 +1,55 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block titulo %}Pedido #{{ comprobante.numero }}{% endblock %}
+{% block estilos %}
+<link rel="stylesheet" href="{% static 'safari/css/seguimiento.css' %}">
+{% endblock %}
+{% block cuerpo %}
+<header class="topbar">
+  <div class="brand">
+    <img src="{% static 'safari/img/logo-safari.png' %}" alt="" width="40" height="49">
+    <div><strong>Parque Safari</strong><small>Seguimiento de pedidos</small></div>
+  </div>
+</header>
+<main class="seguimiento" data-seguimiento data-estado="{{ ruta_estado }}" data-avisos="{{ ruta_avisos }}"
+  data-worker="{% url 'seguimiento-worker' %}" data-clave="{{ clave_push }}">
+  <section class="seguimiento-estado" data-situacion="{{ situacion.estado }}" aria-labelledby="titulo-pedido">
+    <div class="seguimiento-turno">
+      <span>Pedido</span><strong>#{{ comprobante.numero }}</strong>
+    </div>
+    <div class="seguimiento-progreso" role="status" aria-live="polite">
+      <h1 id="titulo-pedido" data-titulo>{{ situacion.titulo }}</h1>
+      <p data-mensaje>{{ situacion.mensaje }}</p>
+    </div>
+    <p class="seguimiento-destino"><strong>{{ comprobante.punto }}</strong> ·
+      {% if comprobante.mesa %}Mesa {{ comprobante.mesa }}{% else %}Retiro en barra{% endif %}</p>
+  </section>
+
+  {% if situacion.estado == "preparando" %}
+    <section class="seguimiento-avisos" data-panel-avisos>
+      {% if clave_push %}
+        <form data-activar-aviso>
+          {% csrf_token %}
+          <button type="submit" disabled>Avísame cuando esté listo</button>
+        </form>
+      {% endif %}
+      <p class="muted" data-mensaje-aviso role="status">El estado se actualiza en esta página.</p>
+    </section>
+  {% endif %}
+
+  <section class="seguimiento-comprobante" aria-labelledby="titulo-comprobante">
+    <div class="between seguimiento-folio">
+      <div><h2 id="titulo-comprobante">Comprobante simulado</h2><p>{{ comprobante.folio }}</p></div>
+      <small>{{ comprobante.fecha|date:"d/m/Y H:i" }}</small>
+    </div>
+    <dl class="seguimiento-lineas">
+      {% for linea in comprobante.lineas %}
+        <div><dt>{{ linea.cantidad }} × {{ linea.nombre }}</dt><dd data-clp>{{ linea.importe_clp }}</dd></div>
+      {% endfor %}
+    </dl>
+    <div class="between seguimiento-total"><span>Total · {{ comprobante.medio }}</span><strong data-clp>{{ comprobante.total }}</strong></div>
+  </section>
+  <p class="seguimiento-conexion" data-conexion role="status" hidden></p>
+</main>
+<script type="module" src="{% static 'safari/js/seguimiento.js' %}"></script>
+{% endblock %}

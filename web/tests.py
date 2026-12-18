@@ -1,14 +1,20 @@
 """Pruebas de integración del POS con el cliente Django."""
+import json
 import time
+from base64 import urlsafe_b64encode
 from datetime import timedelta
 from importlib.util import find_spec
 from unittest import skipUnless
 from unittest.mock import patch
 from uuid import uuid4
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from http_ece import decrypt
+from requests import Response
 
 from negocio import models as db
 
@@ -222,6 +228,77 @@ class FlujosPOS(TestCase):
         self.assertEqual(cierre["diferencia_clp"], -500)
         self.operar(cajero, "cerrar-jornada", {"jornada": jornada})
         self.assertEqual(venta, self.operar(cajero, "confirmar", datos))
+
+    def test_comprobante_qr_consulta_solo_la_venta_y_expira(self):
+        cajero = self.cliente("cajero")
+        _, caja = self.abrir(cajero)
+        primera = self.operar(cajero, "confirmar", self.solicitud_confirmar(cajero, caja, self.pedido()))
+        segunda = self.operar(cajero, "confirmar", self.solicitud_confirmar(cajero, caja, self.pedido()))
+        comprobante = primera["comprobante"]
+        self.assertEqual(comprobante["folio"], f'{primera["pedido_id"]}-COMPROBANTE')
+        self.assertEqual(comprobante["lineas"][0]["nombre"], "Hamburguesa")
+
+        visitante = Client()
+        pagina = visitante.get(comprobante["enlace"])
+        self.assertContains(pagina, "En preparación")
+        self.assertContains(pagina, comprobante["folio"])
+        self.assertEqual(pagina["Referrer-Policy"], "no-referrer")
+        qr = visitante.get(comprobante["qr"])
+        self.assertContains(qr, "<svg")
+        self.assertEqual(qr["Content-Type"], "image/svg+xml")
+        enlace_falso = comprobante["enlace"].replace(comprobante["folio"], segunda["comprobante"]["folio"])
+        self.assertEqual(visitante.get(enlace_falso).status_code, 404)
+        self.assertEqual(visitante.get(comprobante["enlace"] + "estado/").json()["estado"], "preparando")
+        self.operar(self.cliente("chef"), "preparar", {"folio": f'{primera["pedido_id"]}-COCINA'})
+        self.assertEqual(visitante.get(comprobante["enlace"] + "estado/").json()["estado"], "listo")
+        db.Pedido.objects.filter(pk=primera["pedido_id"]).update(confirmado=timezone.now() - timedelta(days=2))
+        self.assertEqual(visitante.get(comprobante["enlace"]).status_code, 404)
+        self.assertEqual(visitante.get(comprobante["qr"]).status_code, 404)
+
+    def test_aviso_se_registra_con_csrf_y_solo_se_envia_una_vez(self):
+        def base64(valor):
+            return urlsafe_b64encode(valor).decode().rstrip("=")
+
+        privada = ec.generate_private_key(ec.SECP256R1())
+        publica = privada.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+        clave = base64(privada.private_numbers().private_value.to_bytes(32, "big"))
+        auth = b"0123456789abcdef"
+        with self.settings(SAFARI_PUSH_PRIVATE_KEY=clave, SAFARI_PUSH_CONTACT="mailto:demo@example.org"):
+            cajero = self.cliente("cajero")
+            _, caja = self.abrir(cajero)
+            venta = self.operar(cajero, "confirmar", self.solicitud_confirmar(cajero, caja, self.pedido()))
+            enlace = venta["comprobante"]["enlace"]
+            ruta = enlace + "avisos/"
+            visitante = Client(enforce_csrf_checks=True)
+            self.assertContains(visitante.get(enlace), "Avísame cuando esté listo")
+            token = visitante.cookies["csrftoken"].value
+            datos = {"endpoint": "https://fcm.googleapis.com/fcm/send/suscripcion-de-prueba",
+                     "keys": {"p256dh": base64(publica), "auth": base64(auth)}}
+            self.assertEqual(visitante.post(ruta, datos, content_type="application/json").status_code, 403)
+            cabeceras = {"content_type": "application/json", "HTTP_X_CSRFTOKEN": token}
+            mal = {**datos, "endpoint": "https://example.org/endpoint"}
+            self.assertEqual(visitante.post(ruta, mal, **cabeceras).status_code, 400)
+            for _ in range(2):
+                self.assertEqual(visitante.post(ruta, datos, **cabeceras).status_code, 200)
+            self.assertEqual(db.AvisoPedido.objects.count(), 1)
+
+            chef = self.cliente("chef")
+            folio = f'{venta["pedido_id"]}-COCINA'
+            respuesta_push = Response()
+            respuesta_push.status_code = 201
+            with patch("negocio.seguimiento._SesionPush.send", return_value=respuesta_push) as push:
+                with self.captureOnCommitCallbacks(execute=True):
+                    self.operar(chef, "preparar", {"folio": folio})
+                    self.operar(chef, "preparar", {"folio": folio})
+                push.assert_called_once()
+                solicitud = push.call_args.args[0]
+                self.assertEqual(solicitud.url, datos["endpoint"])
+                self.assertFalse(push.call_args.kwargs["allow_redirects"])
+                aviso = json.loads(decrypt(solicitud.body, private_key=privada, auth_secret=auth, version="aes128gcm"))
+                self.assertEqual(aviso["ruta"], enlace)
+                self.assertEqual(aviso["titulo"], f'Tu pedido #{venta["pedido_id"]} está listo')
+                self.assertEqual(db.AvisoPedido.objects.count(), 0)
+                self.assertEqual(visitante.post(ruta, datos, **cabeceras).json()["estado"], "listo")
 
     def test_precio_obsoleto_y_rollback(self):
         cajero = self.cliente("cajero")

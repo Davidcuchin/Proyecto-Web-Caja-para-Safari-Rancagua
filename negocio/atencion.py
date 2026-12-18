@@ -1,4 +1,6 @@
 """Preparación y entrega con control de cantidades."""
+from functools import partial
+
 from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
@@ -8,6 +10,7 @@ from .auditoria import registrar_evento
 from .contratos import Actor, Entrega, LineaAtencion, PedidoAtencion, Ticket
 from .errores import Conflicto, entero
 from .identidad import exigir_permiso
+from .seguimiento import enviar_avisos
 from .tickets import documento
 
 
@@ -23,6 +26,8 @@ def marcar_preparado(actor: Actor, folio_cocina: str) -> Ticket:
         ticket.listo = timezone.now()
         ticket.save(update_fields=["listo"])
         registrar_evento(actor, ticket.listo, "cocina_lista", "pedido", pedido.pk, {"folio": ticket.folio})
+        if pedido.naturaleza == "venta" and pedido.avisos.exists():
+            transaction.on_commit(partial(enviar_avisos, pedido.pk), robust=True)
     return documento(ticket)
 
 
