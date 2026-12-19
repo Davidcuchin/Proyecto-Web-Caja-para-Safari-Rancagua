@@ -259,3 +259,17 @@ class Auditoria(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["entidad", "entidad_id", "instante"], name="auditoria_objeto_fecha")]
+
+
+class PedidoFila(models.Model):
+    """Selección temporal sin datos personales, caja, folios ni comanda."""
+    punto = models.ForeignKey(Punto, on_delete=models.PROTECT)
+    solicitud = models.UUIDField(unique=True)
+    codigo = models.CharField(max_length=6, unique=True)
+    lineas = models.JSONField()
+    origen = models.CharField(max_length=64)
+    vence = models.DateTimeField(db_index=True)
+    venta = models.OneToOneField(Pedido, null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        indexes = [models.Index(fields=["origen", "vence"], name="fila_origen_vence")]

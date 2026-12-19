@@ -12,7 +12,7 @@
   </div>
 </header>
 <main class="seguimiento" data-seguimiento data-estado="{{ ruta_estado }}" data-avisos="{{ ruta_avisos }}"
-  data-worker="{% url 'seguimiento-worker' %}" data-clave="{{ clave_push }}">
+  data-numero="{{ comprobante.numero }}" data-worker="{% url 'seguimiento-worker' %}" data-clave="{{ clave_push }}">
   <section class="seguimiento-estado" data-situacion="{{ situacion.estado }}" aria-labelledby="titulo-pedido">
     <div class="seguimiento-turno">
       <span>Pedido</span><strong>#{{ comprobante.numero }}</strong>
@@ -27,13 +27,11 @@
 
   {% if situacion.estado == "preparando" %}
     <section class="seguimiento-avisos" data-panel-avisos>
-      {% if clave_push %}
-        <form data-activar-aviso>
-          {% csrf_token %}
-          <button type="submit" disabled>Avísame cuando esté listo</button>
-        </form>
-      {% endif %}
-      <p class="muted" data-mensaje-aviso role="status">El estado se actualiza en esta página.</p>
+      <form data-activar-aviso>
+        {% csrf_token %}
+        <button type="submit">Avísame cuando esté listo</button>
+      </form>
+      <p class="muted" data-mensaje-aviso role="status">Activa el aviso o mantén esta página abierta para ver el estado.</p>
     </section>
   {% endif %}
 

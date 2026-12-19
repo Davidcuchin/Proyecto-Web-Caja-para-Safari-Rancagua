@@ -1,10 +1,11 @@
+import { accesoMenu, cargarFila } from "../fila.js";
 import { accion, ErrorRed, operar } from "../api.js";
 import { simularCajon } from "../cajon.js";
 import { icon } from "../icons.js";
 import { tipos } from "../dominio.js";
 import {
   buscar, carrito, cajaAbierta, cajaPropia, catalogoActual, datosPedido, detalleCarrito,
-  estado, invalidarPrecio, pedidoEnMesa, puntoActual,
+  estado, invalidarPrecio, ofertaCompleta, pedidoEnMesa, puntoActual,
   solicitudDeLinea, sumar, usuarioActual, vaciarCarrito,
 } from "../estado.js";
 import {
@@ -17,12 +18,6 @@ import { abrirNumero, conectarTeclado, teclado } from "../teclado.js";
 const ordenes = { popular: "Más vendidos", nombre: "Nombre A–Z", menor: "Menor precio", mayor: "Mayor precio" };
 const categorias = { "": "Todos", elaborado: "Cocina", terminado: "Barra", actividad: "Actividades" };
 const etiquetas = { elaborado: "Preparación en cocina", terminado: "Entrega en barra", actividad: "Actividad" };
-const opcionesHamburguesa = [
-  "Sin tomate", "Sin lechuga", "Sin cebolla", "Sin pepinillos", "Sin queso", "Sin tocino",
-  "Sin mayonesa", "Sin kétchup", "Sin mostaza", "Sin salsa de la casa", "Salsas aparte",
-];
-const opcionesPapas = ["Sin sal", "Sin mayonesa", "Sin kétchup", "Sin mostaza", "Salsas aparte"];
-const opcionesCocina = ["Sin sal añadida", "Sin condimentos", "Sin salsas", "Salsas aparte"];
 const fechaComprobante = new Intl.DateTimeFormat("es-CL", {
   dateStyle: "short", timeStyle: "short", timeZone: "America/Santiago",
 });
@@ -50,7 +45,7 @@ function tarjeta(oferta) {
     </span></button>`;
 }
 
-function filaPedido(linea) {
+function filaPedido(linea, deFila) {
   const id = esc(linea.oferta);
   const nombre = esc(linea.nombre);
   const separadas = linea.preparaciones?.length ?? 0;
@@ -69,7 +64,7 @@ function filaPedido(linea) {
         <button class="quantity-value" type="button" data-numero data-foco="unidades-${id}" aria-label="Cantidad de ${nombre}, ${linea.cantidad}" ${cantidadFija}>${linea.cantidad}</button>
         <button type="button" data-cantidad="1" data-foco="mas-${id}" aria-label="Sumar ${nombre}" ${cantidadFija}>${icon("plus")}</button>
       </div>
-      <button class="quiet price-action" type="button" data-precio data-foco="precio-${id}" ${linea.activo ? "" : "disabled"}>${icon("tag")}<span>${precio}</span></button>
+      ${deFila ? "<span></span>" : `<button class="quiet price-action" type="button" data-precio data-foco="precio-${id}" ${linea.activo ? "" : "disabled"}>${icon("tag")}<span>${precio}</span></button>`}
       <b data-subtotal>${dinero(linea.subtotal)}</b>
     </div>
     ${linea.tipo === "elaborado" ? `<div class="notas-linea">
@@ -98,7 +93,10 @@ function pintarPedido(panel) {
   const scroll = panel.querySelector(".order-lines")?.scrollTop ?? 0;
 
   panel.innerHTML = `<div class="between order-head"><h2 id="titulo-pedido">Tu pedido</h2><span class="badge" data-contador></span></div>
-    <div class="order-lines">${detalle.length ? detalle.map(filaPedido).join("") : vacio("Agrega productos para comenzar.")}</div>
+    ${cajero ? `<button type="button" class="cargar-fila" data-cargar-fila aria-haspopup="dialog">
+      ${icon("teclado")}${pedido.fila ? "Fila · " + pedido.codigo + " · Cambiar" : "Cargar pedido de la fila"}${icon("arrow")}
+    </button>` : ""}
+    <div class="order-lines">${detalle.length ? detalle.map((l) => filaPedido(l, pedido.fila)).join("") : vacio("Agrega productos para comenzar.")}</div>
     <div class="order-flow">
       <div class="checkout"><div class="total">${pedido.operacion === "interno" ? "Total de consumo" : "Total a pagar"}
         <strong data-total></strong></div>
@@ -107,12 +105,14 @@ function pintarPedido(panel) {
           : '<span class="muted">Confirmación en caja</span>'}
       </div>
       <div class="order-actions">
-        <button type="button" class="soft" data-guardar ${detalle.length ? "" : "disabled"}>Guardar borrador</button>
+        ${pedido.fila ? '<small class="muted">El código se usa al cobrar.</small>' :
+          `<button type="button" class="soft" data-guardar ${detalle.length ? "" : "disabled"}>Guardar borrador</button>`}
         <button type="button" class="quiet" data-vaciar ${detalle.length ? "" : "disabled"}>${icon("trash")} Vaciar</button>
       </div>
       ${estado.borradores.some((b) => b.punto === estado.punto)
         ? '<button type="button" class="quiet" data-borradores>Borradores del punto</button>' : ""}
     </div>`;
+  if (cajero) accesoMenu(panel.querySelector(".order-head"));
   actualizarImportes(panel, detalle);
   panel.querySelector(".order-lines").scrollTop = scroll;
   if (foco) panel.querySelector(`[data-foco="${CSS.escape(foco)}"]`)?.focus();
@@ -124,10 +124,8 @@ function cambiarCantidad(pedido, linea, valor) {
   linea.cantidad = valor;
 }
 
-function selectorObservaciones(nombre, nota = "") {
-  const producto = normalizar(nombre);
-  const opciones = producto.includes("hamburguesa") ? opcionesHamburguesa
-    : producto.includes("papas fritas") ? opcionesPapas : opcionesCocina;
+function selectorObservaciones(oferta, nota = "") {
+  const opciones = ofertaCompleta(oferta)?.opciones || [];
   const conocidas = new Map(opciones.map((opcion) => [normalizar(opcion), opcion]));
   const partes = nota.split(",").map((parte) => conocidas.get(normalizar(parte.trim())));
   const anterior = nota && !partes.every(Boolean) ? [nota] : [];
@@ -149,7 +147,7 @@ function observacionElegida(grupo) {
 function editarObservacion(panel, pedido, linea) {
   const producto = detalleCarrito(pedido).find((item) => item.oferta === linea.oferta);
   abrirDialogo(`Observaciones de ${producto.nombre}`, `<form class="stack">
-    ${selectorObservaciones(producto.nombre, linea.nota)}
+    ${selectorObservaciones(linea.oferta, linea.nota)}
     ${errorCampo}<div class="row actions">${cancelar}<button type="submit">Guardar observaciones</button></div>
   </form>`, (dialog) => desdeDialogo(dialog, (form) => {
     const nota = observacionElegida(form.querySelector("[data-observaciones]"));
@@ -169,7 +167,7 @@ function editarPreparaciones(panel, pedido, linea) {
   const fila = ({ cantidad, observacion }) => `<div class="fields three" data-preparacion>
     <label>Unidades<input name="cantidad" type="number" inputmode="none" min="1" max="999" step="1" value="${cantidad}" required></label>
     <details class="preparacion-notas"><summary>Observaciones <small data-resumen-nota>${esc(observacion)}</small></summary>
-      ${selectorObservaciones(nombre, observacion)}</details>
+      ${selectorObservaciones(linea.oferta, observacion)}</details>
     <div class="row"><button class="quiet" type="button" data-quitar-preparacion>Quitar grupo</button></div>
   </div>`;
   abrirDialogo(`Preparaciones de ${nombre}`, `<form class="paso-layout"><div class="stack paso-principal">
@@ -277,7 +275,8 @@ function configurarPedido(panel, sincronizar, guardar = false) {
           const ocupada = Boolean(pedidoEnMesa(mesa.id));
           return opcion(mesa.id, ocupada ? `${mesa.codigo} · Ocupada` : mesa.codigo, pedido.mesa, ocupada);
         }).join("")}</select></label>
-      ${opcionesTactiles("operacion", "Operación", [["venta", "Venta"], ["interno", "Consumo interno"]], operacion)}
+      ${pedido.fila ? '<input type="hidden" name="operacion" value="venta"><p>Venta · Pedido de la fila</p>'
+        : opcionesTactiles("operacion", "Operación", [["venta", "Venta"], ["interno", "Consumo interno"]], operacion)}
       <label data-trabajadores hidden>Trabajador<select name="trabajador" required>
         ${opcion("", "Selecciona un trabajador", pedido.trabajador)}
         ${opciones(trabajadores, pedido.trabajador)}</select></label>
@@ -544,6 +543,7 @@ function conectarPedido(panel, sincronizar) {
       return;
     }
     if (pedido.intento) return avisar("Resuelve la confirmación pendiente antes de modificar el pedido.");
+    if (control.hasAttribute("data-cargar-fila")) return cargarFila(panel, sincronizar, pintarPedido);
     if (control.hasAttribute("data-guardar")) configurarPedido(panel, sincronizar, true);
     if (control.hasAttribute("data-borradores")) abrirBorradores(panel);
     if (control.hasAttribute("data-vaciar")) {
@@ -556,6 +556,7 @@ function conectarPedido(panel, sincronizar) {
     if (control.hasAttribute("data-quitar")) {
       invalidarPrecio(pedido, linea);
       pedido.lineas = pedido.lineas.filter((item) => item !== linea);
+      if (!pedido.lineas.length && pedido.fila) vaciarCarrito();
       pintarPedido(panel);
       panel.querySelector(".remove, [data-revisar]:enabled")?.focus();
     }

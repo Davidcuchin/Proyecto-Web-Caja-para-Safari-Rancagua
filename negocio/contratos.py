@@ -64,6 +64,7 @@ class PedidoEntrada:
     trabajador_id: int | None = None
     borrador_id: int | None = None
     descartar: tuple[int, ...] = ()
+    fila: str = ""
 
 
 @dataclass(frozen=True, slots=True)

@@ -108,4 +108,29 @@ El último comando imprime la clave privada Web Push. En **Vercel → Settings �
 | `SAFARI_PUSH_PRIVATE_KEY` | La clave que imprimió `generar_clave_push` |
 | `SAFARI_PUSH_CONTACT` | Un correo de contacto con el prefijo `mailto:`, por ejemplo `mailto:soporte@example.org` |
 
-El QR y el seguimiento funcionan con cualquiera de las modalidades de venta. El botón para activar las notificaciones aparece si el pedido tiene una comanda pendiente y las dos variables Web Push están configuradas. Para probar, abre el POS en el dominio principal, vende una hamburguesa con **Retiro en barra**, escanea el QR en **Chrome para Android** y pulsa **Avísame cuando esté listo**. Después, marca esa comanda como lista desde Cocina en el mismo dominio. Cada enlace de seguimiento dura 24 horas.
+El QR y el seguimiento funcionan con cualquiera de las modalidades de venta. El botón de aviso aparece mientras cocina está preparando el pedido. Con la página visible ofrece un aviso sonoro y vibración según la compatibilidad del teléfono. Para recibir Web Push en segundo plano se necesitan las dos variables anteriores, un navegador compatible y el permiso del visitante. Para probar, abre el POS en el dominio principal, vende una hamburguesa con **Retiro en barra**, escanea el QR en **Chrome para Android** y pulsa **Avísame cuando esté listo**. Después, marca esa comanda como lista desde Cocina en el mismo dominio. Cada enlace de seguimiento dura 24 horas.
+
+## Actualización del menú para la fila
+
+El menú comparte la base de la terminal. La migración `0004_pedidos_fila` crea una tabla temporal de pedidos. Conserva las claves de Django, MFA y Web Push que ya usa Production.
+
+1. En Neon, abre el proyecto de la demo de las tarjetas, pulsa **Connect** y selecciona la misma rama y base que usa `SAFARI_DEMO_DATABASE_URL`. Desactiva **Connection pooling** y copia solo la URL directa que empieza por `postgresql://`. Evita pegarla en el chat o en archivos de Git.
+2. En la carpeta `safari-pos`, ejecuta este bloque en Terminal de macOS. La entrada de la URL está oculta. La clave temporal de Django solo permite iniciar el proceso local de migración y se descarta al salir del bloque. Las claves de Vercel permanecen intactas.
+
+```zsh
+(
+  set -e
+  export VERCEL=0 SAFARI_PRODUCTION=1 SAFARI_TERMINAL_DEMO=1
+  read -rs 'SAFARI_DEMO_DATABASE_URL?URL directa de Neon de la demo: '
+  echo
+  export SAFARI_DEMO_DATABASE_URL
+  export DJANGO_SECRET_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(50))')"
+  .venv/bin/python manage.py migrate --noinput
+  .venv/bin/python manage.py showmigrations negocio
+)
+```
+
+3. Comprueba que figura `[X] 0004_pedidos_fila`. Publica los cambios en la rama de producción y espera a que Vercel muestre **Ready**.
+4. Abre el dominio principal, entra como cajero y selecciona **Restaurante**. En **Venta** o **Caja**, amplía el QR del menú e imprime el cartel desde ese dominio. El enlace apunta a `/menu/<punto>/` y conserva el catálogo actualizado mientras el punto siga activo. En localhost utiliza **Abrir menú** en el mismo computador.
+5. Arma un pedido en el teléfono, toca **Ver pedido → Generar código para caja** y dicta los seis dígitos. En **Venta → Cargar pedido de la fila**, usa el teclado táctil. Revisa los productos, elige la modalidad y cobra. El código vence en 90 minutos y se consume al confirmar la venta. El QR del comprobante se usa para seguir la preparación.
+6. Prueba **Avísame cuando esté listo** en el seguimiento de una venta con cocina. Espera la confirmación del registro y marca la comanda como lista con el perfil de chef. Si el navegador muestra que el aviso solo está disponible en esta página, mantenla visible. Para revisar errores de envío en Vercel busca «Web Push» en los registros del servidor. El retiro de barra se registra aparte.

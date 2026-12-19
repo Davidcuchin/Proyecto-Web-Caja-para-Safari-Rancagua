@@ -3,6 +3,7 @@ from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 
 from negocio import administracion, atencion, cajas, catalogo, mesas, models as db, pedidos, tickets
+from negocio.fila import opciones_cocina
 from negocio.identidad import exigir_permiso
 
 VISTAS = {
@@ -55,7 +56,7 @@ def _venta(actor, punto, salida):
     unidades = dict(ranking.values("oferta_id").annotate(n=Sum("cantidad")).values_list("oferta_id", "n"))
     salida["ofertas"] = [{"id": str(o.id), "punto": str(punto), "producto": str(o.producto_id), "precio": o.precio_clp,
                           "activo": True, "ranking": unidades.get(o.id, 0)} for o in ofertas]
-    salida["productos"] = [{"id": str(o.producto_id), "nombre": o.nombre, "tipo": o.tipo,
+    salida["productos"] = [{"opciones": opciones_cocina(o.nombre, o.tipo), "id": str(o.producto_id), "nombre": o.nombre, "tipo": o.tipo,
                             "imagen": imagenes[o.producto_id], "activo": True} for o in ofertas]
     ids_borradores = []
     for b in pedidos.listar_borradores(actor, punto):

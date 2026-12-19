@@ -143,3 +143,36 @@ dialog.dialogo-venta {
   .order-lines { min-height: 70px; max-height: none; }
   .mobile-order { display: inline-flex; margin-top: 10px; }
 }
+
+/* El QR abre el menú público del punto, independiente del comprobante. */
+.qr-menu {
+  background: white; border: 1px solid var(--line); padding: 0; flex: none; border-radius: 10px;
+  width: 50px; height: 50px; cursor: zoom-in; overflow: hidden;
+}
+.qr-menu img, .cartel-menu img { display: block; background: white; }
+.order-head:has(.qr-menu) { flex-wrap: nowrap; gap: 8px; padding-bottom: 7px; }
+.order-head [data-contador] { margin-left: auto; }
+.page-heading:has(.qr-menu) { position: relative; padding-right: 62px; min-height: 52px; }
+.page-heading .qr-menu { position: absolute; top: 0; right: 0; }
+.cargar-fila { background: var(--green); margin: 7px 0 2px; flex: none; }
+.cargar-fila .icon:last-child { margin-left: auto; }
+input.codigo-fila { font-size: clamp(24px, 5vw, 38px); text-align: center; font-weight: 800; letter-spacing: .18em; font-variant-numeric: tabular-nums; }
+.order-actions small { align-self: center; }
+.dialogo-menu { text-align: center; }
+.cartel-menu { display: grid; justify-items: center; gap: 9px; padding: 18px; background: var(--forest); color: var(--surface); border-radius: 18px; }
+.cartel-menu h2 { color: #efca83; font-size: 17px; }
+.cartel-menu strong { font-size: 23px; line-height: 1.14; }
+.cartel-menu img { width: min(100%, 42dvh, 375px); height: auto; border-radius: 12px; }
+.cartel-menu p { max-width: 36ch; }
+.dialogo-menu > p { margin-top: 9px; font-size: 13px; }
+.dialogo-menu .actions { justify-content: center; margin-top: 14px; }
+@media print {
+  body:has(.dialogo-menu[open]) > :not(.dialogo-menu),
+  .dialogo-menu > :not(.cartel-menu) { display: none !important; }
+  body:has(.dialogo-menu[open]) { background: white; min-height: 0; }
+  dialog.dialogo-menu[open] { position: static; width: 100%; max-height: none; border: 0; box-shadow: none; background: white; }
+  .dialogo-menu::backdrop { background: white; }
+  .cartel-menu, .cartel-menu h2 { color: black; background: white; font-size: 20pt; }
+  .cartel-menu strong { font-size: 30pt; }
+  .cartel-menu img { width: 12cm; }
+}

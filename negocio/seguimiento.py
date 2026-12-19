@@ -75,7 +75,7 @@ def _endpoint_permitido(endpoint):
     if url.scheme != "https" or not host or url.netloc != host or url.query or url.fragment:
         return False
     if host == "fcm.googleapis.com":
-        return re.fullmatch(r"/fcm/send/[A-Za-z0-9_:=.-]+", url.path) is not None
+        return re.fullmatch(r"/(?:fcm/send|wp)/[A-Za-z0-9_:=.-]+", url.path) is not None
     if host == "updates.push.services.mozilla.com":
         return re.fullmatch(r"/wpush/v2/[A-Za-z0-9_-]+", url.path) is not None
     return host.endswith(".push.apple.com") and len(url.path) > 1
@@ -132,14 +132,26 @@ def enviar_avisos(pedido_id):
         for aviso in destinatarios:
             mensaje = json.dumps({"titulo": f"Tu pedido #{pedido_id} está listo", "cuerpo": cuerpo,
                                    "ruta": aviso.ruta, "pedido": pedido_id})
-            try:
-                webpush({"endpoint": aviso.endpoint, "keys": {"p256dh": aviso.p256dh, "auth": aviso.auth}},
-                        data=mensaje, vapid_private_key=vapid, vapid_claims={"sub": settings.SAFARI_PUSH_CONTACT},
-                        requests_session=sesion, timeout=3, ttl=600)
-            except WebPushException as error:
-                estado = error.response.status_code if error.response is not None else "sin respuesta"
-                logger.warning("Web Push no aceptó el aviso del pedido %s (%s).", pedido_id, estado)
-            except (RequestException, VapidException, ValueError) as error:
-                logger.warning("Falló el aviso del pedido %s (%s).", pedido_id, type(error).__name__)
-            finally:
-                aviso.delete()
+            _enviar_aviso(sesion, aviso, mensaje, vapid)
+            aviso.delete()
+
+
+def _enviar_aviso(sesion, aviso, mensaje, vapid):
+    """Reintenta una vez un fallo transitorio. Nunca registra el enlace ni las claves."""
+    for intento in (1, 2):
+        try:
+            webpush({"endpoint": aviso.endpoint, "keys": {"p256dh": aviso.p256dh, "auth": aviso.auth}},
+                    data=mensaje, vapid_private_key=vapid, vapid_claims={"sub": settings.SAFARI_PUSH_CONTACT},
+                    requests_session=sesion, timeout=3, ttl=600, headers={"Urgency": "high"})
+            logger.info("Web Push aceptado para el pedido %s.", aviso.pedido_id)
+            return
+        except WebPushException as error:
+            estado = error.response.status_code if error.response is not None else None
+            reintentar = estado in {408, 500, 502, 503, 504} and "Retry-After" not in error.response.headers
+            motivo = estado or "sin respuesta"
+        except (RequestException, VapidException, ValueError) as error:
+            reintentar = isinstance(error, RequestException)
+            motivo = type(error).__name__
+        logger.warning("Web Push falló para el pedido %s (intento %s, %s).", aviso.pedido_id, intento, motivo)
+        if not reintentar:
+            return

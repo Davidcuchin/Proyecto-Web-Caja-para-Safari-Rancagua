@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from negocio import administracion, atencion, autorizaciones, cajas, mesas, models as db, pedidos, reportes, tickets
+from negocio import administracion, atencion, autorizaciones, cajas, fila, mesas, models as db, pedidos, reportes, tickets
 from negocio.contratos import LineaEntrada, PagoDeclarado, PedidoEntrada, Preparacion
 from negocio.errores import Conflicto, OperacionInvalida, entero, texto
 from negocio.identidad import actor_de, iniciar_sesion
@@ -80,7 +80,8 @@ def _pedido(data):
         raise OperacionInvalida("Hay demasiadas autorizaciones para revisar.")
     return PedidoEntrada(_id(data.get("punto")), _str(data.get("modalidad"), 8), _str(data.get("operacion"), 8),
         tuple(map(_linea, lineas)),
-        _id(data.get("mesa"), True), _id(data.get("trabajador"), True), _id(data.get("id"), True), tuple(sorted({_id(s) for s in descartar})))
+        _id(data.get("mesa"), True), _id(data.get("trabajador"), True), _id(data.get("id"), True), tuple(sorted({_id(s) for s in descartar})),
+        _str(data.get("fila", ""), 36))
 
 
 def _pago(data):
@@ -197,6 +198,7 @@ def _perfil(actor, data):
 
 
 ACCIONES = {
+    "cargar-fila": lambda a, d: fila.cargar(a, _id(d.get("punto")), _str(d.get("codigo"), 6)),
     "revisar": _revisar,
     "confirmar": _confirmar,
     "borrador": lambda a, d: asdict(pedidos.guardar_borrador(a, _pedido(d.get("pedido")))),

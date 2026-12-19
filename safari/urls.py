@@ -1,6 +1,6 @@
 from django.urls import path
 
-from web import api, seguimiento, terminal, views
+from web import api, fila, seguimiento, terminal, views
 
 urlpatterns = [
     path("", views.operacion, name="operacion"),
@@ -9,6 +9,9 @@ urlpatterns = [
     path("terminal/pasar/", terminal.pasar_tarjeta, name="terminal-pasar"),
     path("terminal/bloquear/", terminal.bloquear, name="terminal-bloquear"),
     path("salir/", views.salir, name="salir"),
+    path("menu/<int:punto>/", fila.menu, name="menu"),
+    path("menu/<int:punto>/qr.svg", fila.qr, name="menu-qr"),
+    path("menu/<int:punto>/codigo/", fila.generar, name="menu-codigo"),
     path("pedido/sw.js", seguimiento.worker, name="seguimiento-worker"),
     path("pedido/<str:folio>/<str:token>/", seguimiento.pedido, name="seguimiento"),
     path("pedido/<str:folio>/<str:token>/estado/", seguimiento.estado, name="seguimiento-estado"),

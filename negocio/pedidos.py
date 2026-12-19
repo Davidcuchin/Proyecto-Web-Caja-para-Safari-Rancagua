@@ -7,7 +7,7 @@ from uuid import UUID
 from django.db import transaction
 from django.utils import timezone
 
-from . import models as db
+from . import fila, models as db
 from .auditoria import registrar_evento
 from .cajas import cajas_del_operador
 from .contratos import (
@@ -145,6 +145,8 @@ def _guardar_lineas(registro, lineas, descartar, *, definitivo=False):
 def guardar_borrador(actor: Actor, pedido: PedidoEntrada) -> Borrador:
     """Guarda la composición sin cobrar ni ocupar una mesa."""
     exigir_permiso(actor, "preparar", pedido.punto_id)
+    if pedido.fila:
+        raise OperacionInvalida("El cliente ya tiene un código para retomar este pedido en caja.")
     registro = _buscar_borrador(pedido, bloqueo=True)
     _, lineas = _datos_pedido(pedido, completo=False)
     if not registro:
@@ -159,6 +161,7 @@ def guardar_borrador(actor: Actor, pedido: PedidoEntrada) -> Borrador:
 def revisar_pedido(actor: Actor, pedido: PedidoEntrada, pago: PagoDeclarado | None = None) -> Revision:
     """Recalcula precios, subtotal, total y vuelto desde el catálogo vigente."""
     exigir_permiso(actor, "confirmar", pedido.punto_id)
+    fila.verificar(pedido)
     _buscar_borrador(pedido)
     if not cajas_del_operador(actor).filter(punto_id=pedido.punto_id, abierta=True,
                                            jornada__fecha=timezone.localdate(), jornada__abierta=True).exists():
@@ -198,6 +201,8 @@ def confirmar_pedido(actor: Actor, caja_id: int, pedido: PedidoEntrada, pago: Pa
         raise OperacionInvalida("La clave de confirmación no es válida.") from None
     caja = cajas_del_operador(actor).select_for_update().get(pk=caja_id, punto_id=pedido.punto_id)
     contenido = asdict(pedido)
+    if not pedido.fila:
+        del contenido["fila"]
     # Conserva la huella de las confirmaciones anteriores a las preparaciones separadas.
     for linea in contenido["lineas"]:
         if not linea["preparaciones"]:
@@ -213,6 +218,7 @@ def confirmar_pedido(actor: Actor, caja_id: int, pedido: PedidoEntrada, pago: Pa
         raise Conflicto("Tu caja para esta jornada debe estar abierta.")
     if (pedido.naturaleza == "venta") != (pago is not None):
         raise OperacionInvalida("Declara medio de pago para ventas y trabajador para consumo interno.")
+    anticipado = fila.verificar(pedido, bloqueo=True)
     registro = _buscar_borrador(pedido, bloqueo=True)
     revisadas, lineas = _datos_pedido(pedido, completo=True, bloqueo=True)
     revision = _revision(revisadas, pedido.naturaleza, pago)
@@ -233,6 +239,9 @@ def confirmar_pedido(actor: Actor, caja_id: int, pedido: PedidoEntrada, pago: Pa
                                         recibido=pago.efectivo_recibido_clp)
         db.Movimiento.objects.create(caja=caja, cobro=cobro, actor_id=actor.usuario_id, clase="venta",
                                      importe=registro.total)
+    if anticipado:
+        anticipado.venta = registro
+        anticipado.save(update_fields=["venta"])
     generar_tickets(actor, registro.pk)
     registrar_evento(actor, registro.confirmado, "pedido_confirmado", "pedido", registro.pk,
                      {"punto": caja.punto_id, "monto": registro.total, "medio": pago.medio if pago else None})

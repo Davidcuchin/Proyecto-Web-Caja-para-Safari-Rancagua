@@ -79,6 +79,93 @@ class FlujosPOS(TestCase):
                 "pago": pago if pago is not None or pedido["operacion"] == "interno"
                 else {"medio": "efectivo", "recibido": 20000}}
 
+    def seleccion_fila(self):
+        return {"solicitud": str(uuid4()), "grupos": [
+            {"oferta": self.plato.pk, "cantidad": 1, "opciones": ["Sin tomate"]},
+            {"oferta": self.plato.pk, "cantidad": 1, "opciones": ["Sin mayonesa"]},
+            {"oferta": self.bebida.pk, "cantidad": 1, "opciones": []},
+        ]}
+
+    def test_fila_menu_publico_y_entrada_limitada(self):
+        cliente = Client(enforce_csrf_checks=True)
+        url = reverse("menu", args=[self.punto.pk])
+        respuesta = cliente.get(url)
+        self.assertContains(respuesta, "Sin tomate")
+        self.assertNotContains(respuesta, "Práctica")
+        self.assertContains(cliente.get(url + "qr.svg"), "<svg")
+        self.assertNotContains(cliente.get(reverse("menu", args=[self.otro.pk])), "Hamburguesa")
+        datos = self.seleccion_fila()
+        ruta = url + "codigo/"
+        self.assertEqual(cliente.post(ruta, datos, content_type="application/json").status_code, 403)
+        opciones = {"content_type": "application/json", "HTTP_X_CSRFTOKEN": cliente.cookies["csrftoken"].value}
+        for cambio in ({"cantidad": 0}, {"cantidad": 51}, {"cantidad": True}, {"precio": 1},
+                       {"opciones": ["Texto libre"]}, {"opciones": [1]}, {"autorizacion": 1}):
+            grupo = {**datos["grupos"][0], **cambio}
+            self.assertEqual(cliente.post(ruta, {**datos, "grupos": [grupo]}, **opciones).status_code, 400)
+        self.assertEqual(cliente.post(reverse("menu-codigo", args=[self.otro.pk]), datos, **opciones).status_code, 409)
+        self.assertFalse(db.PedidoFila.objects.exists())
+        db.Punto.objects.filter(pk=self.punto.pk).update(activo=False)
+        self.assertEqual(cliente.get(url).status_code, 404)
+        self.assertEqual(cliente.post(ruta, datos, **opciones).status_code, 404)
+
+    def test_fila_cobro_unico_y_preparaciones(self):
+        visitante = Client(enforce_csrf_checks=True)
+        ruta = reverse("menu", args=[self.punto.pk])
+        visitante.get(ruta)
+        datos = self.seleccion_fila()
+        with patch("negocio.fila.secrets.randbelow", return_value=123):
+            for _ in range(2):
+                respuesta = visitante.post(ruta + "codigo/", datos, content_type="application/json",
+                                            HTTP_X_CSRFTOKEN=visitante.cookies["csrftoken"].value)
+                self.assertEqual(respuesta.json()["codigo"], "000123")
+        self.assertEqual(db.PedidoFila.objects.count(), 1)
+        self.assertFalse(db.Pedido.objects.exists())
+        self.assertFalse(db.Ticket.objects.exists())
+        consulta = {"codigo": "000123", "punto": self.punto.pk}
+        self.operar(Client(), "cargar-fila", consulta, 401)
+        self.operar(self.cliente("mesero"), "cargar-fila", consulta, 403)
+        self.cuentas["cajero"].puntos.add(self.otro)
+        cajero = self.cliente("cajero")
+        self.operar(cajero, "cargar-fila", {**consulta, "punto": self.otro.pk}, 409)
+        self.operar(cajero, "cargar-fila", {**consulta, "codigo": "123"}, 400)
+        _, caja = self.abrir(cajero)
+        db.Oferta.objects.filter(pk=self.plato.pk).update(precio=5300)
+        carga = self.operar(cajero, "cargar-fila", consulta)
+        self.assertEqual(carga["cambios"], [{"nombre": "Hamburguesa", "antes": 5000, "ahora": 5300}])
+        pedido = self.pedido(fila=carga["fila"], lineas=carga["lineas"])
+        self.operar(cajero, "borrador", {"pedido": pedido}, 400)
+        self.operar(cajero, "revisar", {"pedido": {**pedido, "operacion": "interno"}}, 400)
+        cobro = self.solicitud_confirmar(cajero, caja, pedido)
+        self.operar(cajero, "confirmar", {**cobro, "pago": {"medio": "efectivo", "recibido": 5}}, 400)
+        self.assertFalse(db.PedidoFila.objects.get().venta_id)
+        self.operar(cajero, "cargar-fila", consulta)
+        venta = self.operar(cajero, "confirmar", cobro)
+        self.assertEqual(venta["total_clp"], 12100)
+        self.assertEqual(db.PedidoFila.objects.get().venta_id, venta["pedido_id"])
+        self.assertEqual(venta, self.operar(cajero, "confirmar", cobro))
+        self.operar(cajero, "confirmar", {**cobro, "clave": str(uuid4())}, 409)
+        self.operar(cajero, "cargar-fila", consulta, 409)
+        self.assertEqual(db.Cobro.objects.count(), 1)
+        cocina = self.estado(self.cliente("chef"), "cocina").json()["pedidos"]
+        self.assertEqual([l["nota"] for l in cocina[0]["lineas"]], ["Sin tomate", "Sin mayonesa"])
+
+    def test_fila_caducidad_colisiones_y_catalogo(self):
+        ruta = reverse("menu-codigo", args=[self.punto.pk])
+        with patch("negocio.fila.secrets.randbelow", side_effect=[42, 42, 43]):
+            for codigo in ("000042", "000043"):
+                self.assertEqual(Client().post(ruta, self.seleccion_fila(), content_type="application/json").json()["codigo"], codigo)
+        cajero = self.cliente("cajero")
+        _, caja = self.abrir(cajero)
+        consulta = {"punto": self.punto.pk, "codigo": "000042"}
+        carga = self.operar(cajero, "cargar-fila", consulta)
+        cobro = self.solicitud_confirmar(cajero, caja, self.pedido(fila=carga["fila"], lineas=carga["lineas"]))
+        db.PedidoFila.objects.filter(codigo="000042").update(vence=timezone.now() - timedelta(seconds=1))
+        self.operar(cajero, "cargar-fila", consulta, 409)
+        self.operar(cajero, "confirmar", cobro, 409)
+        db.Oferta.objects.filter(pk=self.plato.pk).update(activo=False)
+        self.operar(cajero, "cargar-fila", {**consulta, "codigo": "000043"}, 409)
+        self.assertFalse(db.Cobro.objects.exists())
+
     def test_sesion_real_y_revocacion(self):
         cliente = Client(enforce_csrf_checks=True)
         self.assertEqual(self.estado(cliente).status_code, 401)
@@ -299,6 +386,19 @@ class FlujosPOS(TestCase):
                 self.assertEqual(aviso["titulo"], f'Tu pedido #{venta["pedido_id"]} está listo')
                 self.assertEqual(db.AvisoPedido.objects.count(), 0)
                 self.assertEqual(visitante.post(ruta, datos, **cabeceras).json()["estado"], "listo")
+
+    def test_reintentos_push_solo_para_errores_transitorios(self):
+        from negocio.seguimiento import _enviar_aviso
+        from pywebpush import WebPushException
+        aviso = db.AvisoPedido(pedido_id=123)
+        for estado, intentos in ((503, 2), (410, 1), (401, 1), (429, 1)):
+            fallo = Response()
+            fallo.status_code = estado
+            with self.subTest(estado=estado), self.assertLogs("negocio.seguimiento", "WARNING"):
+                with patch("negocio.seguimiento.webpush", side_effect=[WebPushException("prueba", response=fallo), None]) as enviar:
+                    _enviar_aviso(None, aviso, "prueba", None)
+                    self.assertEqual(enviar.call_count, intentos)
+                    self.assertEqual(enviar.call_args.kwargs["headers"]["Urgency"], "high")
 
     def test_cocina_conserva_comanda_lista_si_falla_el_servicio_de_avisos(self):
         cajero = self.cliente("cajero")
@@ -562,6 +662,34 @@ class ConcurrenciaPostgreSQL(TransactionTestCase):
         self.assertEqual(primero, segundo)
         self.assertEqual(db.Cobro.objects.count(), 1)
         self.assertEqual(db.Movimiento.objects.count(), 1)
+
+    def test_dos_cajas_intentan_cobrar_el_mismo_codigo(self):
+        from queue import Queue
+        from negocio import cajas, fila
+        from negocio.contratos import LineaEntrada, PagoDeclarado, PedidoEntrada
+        from negocio.identidad import actor_de
+        from negocio.pedidos import confirmar_pedido
+
+        otro = db.Usuario.objects.create_user(username="otra_caja", password=CLAVE_PRUEBA, rol="cajero")
+        otro.puntos.add(self.punto)
+        actor = actor_de(otro)
+        caja = cajas.abrir_caja(actor, self.punto.pk, db.Jornada.objects.get().pk, 10000)
+        operadores = Queue()
+        operadores.put((self.actor, self.caja.id))
+        operadores.put((actor, caja.id))
+        registro = fila.crear(self.punto.pk, {"solicitud": str(uuid4()), "grupos": [
+            {"oferta": self.oferta.pk, "cantidad": 1, "opciones": []}]}, "local")
+        pedido = PedidoEntrada(self.punto.pk, "retiro", "venta", (LineaEntrada(self.oferta.pk, 1),),
+                               fila=str(registro.solicitud))
+
+        def cobrar():
+            usuario, numero = operadores.get_nowait()
+            return confirmar_pedido(usuario, numero, pedido, PagoDeclarado("tarjeta"), str(uuid4()))
+
+        resultados = self.simultaneo(cobrar)
+        self.assertEqual(sum(r is not None for r in resultados), 1)
+        self.assertEqual(db.Cobro.objects.count(), 1)
+        self.assertEqual(db.PedidoFila.objects.get().venta_id, db.Pedido.objects.get().pk)
 
     def test_entrega_final_en_dos_conexiones(self):
         from negocio.atencion import registrar_entrega

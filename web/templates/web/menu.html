@@ -1,0 +1,80 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block titulo %}Menú · {{ punto.nombre }}{% endblock %}
+{% block estilos %}
+<link rel="stylesheet" href="{% static 'safari/css/menu.css' %}">
+{% endblock %}
+{% block cuerpo %}
+<header class="topbar">
+  <div class="brand">
+    <img src="{% static 'safari/img/logo-safari.png' %}" alt="" width="35" height="46">
+    <strong>Parque Safari</strong>
+  </div>
+  <span class="lugar">{{ punto.nombre }}</span>
+</header>
+<main id="menu" data-url="{% url 'menu-codigo' punto.pk %}" data-maximo="{{ maximo }}">
+  <noscript>Activa JavaScript para armar tu pedido.</noscript>
+  <section id="carta">
+    <div class="bienvenida">
+      <h1>Arma tu pedido</h1>
+      <p>Elige mientras esperas y muestra tu código al pagar en caja.</p>
+    </div>
+    <nav aria-label="Filtrar productos" id="filtros"></nav>
+    <div id="productos"></div>
+    <p class="muted" role="status" id="estado"></p>
+    <div class="pie" hidden><button type="button" id="ver"></button></div>
+  </section>
+  <section id="resumen" hidden>
+    <button type="button" class="quiet" id="volver">← Seguir eligiendo</button>
+    <h1 tabindex="-1">Tu pedido</h1>
+    <div id="seleccion"></div>
+    <form id="generar">
+      {% csrf_token %}
+      <div class="suma"><strong>Total estimado</strong><b id="total"></b></div>
+      <p>El código dura 90 minutos. La preparación comienza cuando pagas en caja.</p>
+      <p class="feedback" role="alert" hidden></p>
+      <button type="submit">Generar código para caja</button>
+    </form>
+  </section>
+  <section id="pase" hidden>
+    <article>
+      <div class="cabecera-pase">
+        <p>Parque Safari · {{ punto.nombre }}</p>
+        <h1 tabindex="-1">Muestra este código en caja</h1>
+        <strong id="codigo"></strong>
+        <p id="vigencia" role="status"></p>
+      </div>
+      <div class="detalle-pase">
+        <h2>Tu pedido</h2>
+        <div id="detalle"></div>
+        <div class="suma"><strong>Total estimado</strong><b id="importe"></b></div>
+        <p>Este código no acredita el pago. Al pagar, escanea el QR del comprobante para seguir tu pedido.</p>
+      </div>
+    </article>
+    <button class="quiet" type="button" id="nuevo">Armar otro pedido</button>
+  </section>
+</main>
+<dialog id="opciones" aria-labelledby="nombre">
+  <form method="dialog" id="variante">
+    <div class="encabezado">
+      <div id="foto"></div>
+      <h2 id="nombre"></h2>
+      <button class="quiet" value="cancelar" aria-label="Cerrar">×</button>
+    </div>
+    <fieldset>
+      <legend>Personaliza tu preparación</legend>
+      <div id="notas"></div>
+    </fieldset>
+    <div class="cantidad">
+      <div class="pasos">
+        <button type="button" aria-label="Restar unidad" id="menos">−</button>
+        <strong id="unidades"></strong>
+        <button type="button" aria-label="Sumar unidad" id="mas">+</button>
+      </div>
+      <button value="agregar" id="agregar"></button>
+    </div>
+  </form>
+</dialog>
+{{ ofertas|json_script:"catalogo" }}
+<script type="module" src="{% static 'safari/js/menu.js' %}"></script>
+{% endblock %}

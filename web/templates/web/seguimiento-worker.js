@@ -1,4 +1,7 @@
 {% load static %}
+self.addEventListener("install", (evento) => evento.waitUntil(self.skipWaiting()));
+self.addEventListener("activate", (evento) => evento.waitUntil(self.clients.claim()));
+
 self.addEventListener("push", (evento) => {
   const aviso = evento.data.json();
   evento.waitUntil(self.registration.showNotification(aviso.titulo, {

@@ -1,3 +1,4 @@
+import { accesoMenu } from "../fila.js";
 import { accion, operar } from "../api.js";
 import { simularCajon } from "../cajon.js";
 import { cajaPropia, estado } from "../estado.js";
@@ -43,6 +44,7 @@ export function caja(root, sincronizar) {
         ${errorCampo}<div><button ${puedeAbrir ? "" : "disabled"}>Abrir mi caja</button></div>
       </form>`}
     </article></section>`;
+  accesoMenu(root.querySelector(".page-heading"));
   vincularCamposNumericos(root);
 
   async function actualizar(nombre, datos, mensaje) {

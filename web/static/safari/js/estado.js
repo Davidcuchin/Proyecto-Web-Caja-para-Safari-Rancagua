@@ -24,7 +24,7 @@ export function ofertaCompleta(id) {
   const oferta = buscar(estado.ofertas, id);
   const producto = oferta && buscar(estado.productos, oferta.producto);
   if (!producto) return null;
-  return { ...oferta, nombre: producto.nombre, tipo: producto.tipo, imagen: producto.imagen,
+  return { ...oferta, nombre: producto.nombre, tipo: producto.tipo, opciones: producto.opciones, imagen: producto.imagen,
     activo: oferta.activo && producto.activo };
 }
 
@@ -62,7 +62,7 @@ export function vaciarCarrito(punto = estado.punto) {
 
 export function datosPedido(pedido) {
   const { id, modalidad, operacion, mesa, trabajador } = pedido;
-  return { id, modalidad, operacion, mesa, trabajador, punto: estado.punto, descartar: [...noVigentes(pedido)],
+  return { id, modalidad, operacion, mesa, trabajador, fila: pedido.fila, punto: estado.punto, descartar: [...noVigentes(pedido)],
     lineas: pedido.lineas.map((linea) => {
       const s = solicitudDeLinea(pedido, linea);
       return { ...linea, autorizacion: s?.estado === "aprobado" ? s.id : undefined };
