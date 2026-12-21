@@ -79,7 +79,8 @@ class Mesa(Activo):
 
 
 class Jornada(models.Model):
-    fecha = models.DateField(unique=True)
+    fecha = models.DateField(db_index=True)
+    repeticion_demo = models.BooleanField(default=False)
     abierta = models.BooleanField(default=True)
     abierta_por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
     abierta_en = models.DateTimeField(auto_now_add=True)
@@ -87,7 +88,10 @@ class Jornada(models.Model):
     cerrada_en = models.DateTimeField(null=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["abierta"], condition=Q(abierta=True), name="una_jornada_abierta")]
+        constraints = [
+            models.UniqueConstraint(fields=["abierta"], condition=Q(abierta=True), name="una_jornada_abierta"),
+            models.UniqueConstraint(fields=["fecha"], condition=Q(repeticion_demo=False), name="jornada_normal_unica_fecha"),
+        ]
 
 
 class Caja(models.Model):

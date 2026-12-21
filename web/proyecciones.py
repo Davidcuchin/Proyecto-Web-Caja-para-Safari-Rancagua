@@ -1,4 +1,5 @@
 """Traduce datos del negocio al formato de las pantallas existentes."""
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 
@@ -89,11 +90,17 @@ def _mesas(actor, punto, salida):
 
 def _caja(usuario, actor, punto, salida):
     fecha = timezone.localdate()
-    jornada = db.Jornada.objects.filter(abierta=True).first() or db.Jornada.objects.filter(fecha=fecha).first()
+    hoy = db.Jornada.objects.filter(fecha=fecha)
+    if not settings.TERMINAL_DEMO:
+        hoy = hoy.filter(repeticion_demo=False)
+    jornada = db.Jornada.objects.filter(abierta=True).first() or hoy.order_by("-id").first()
+    abierta = bool(jornada and jornada.abierta)
+    cerrada = bool(jornada and not jornada.abierta)
     salida["jornada"] = {"id": _id(jornada.pk if jornada else None), "fecha": (jornada.fecha if jornada else fecha).isoformat(),
-                         "abierta": bool(jornada and jornada.abierta), "cerradaHoy": bool(jornada and not jornada.abierta)}
+                         "abierta": abierta, "cerradaHoy": cerrada,
+                         "puedeIniciar": not abierta and (settings.TERMINAL_DEMO or not cerrada)}
     salida["cajasAbiertas"] = db.Caja.objects.filter(jornada=jornada, abierta=True).count() if jornada else 0
-    resumen = cajas.obtener_caja(actor, punto)
+    resumen = cajas.obtener_caja(actor, punto, jornada.pk) if jornada else None
     if resumen:
         real = db.Caja.objects.get(pk=resumen.id)
         salida["cajas"].append({"id": str(resumen.id), "usuario": str(usuario.pk), "punto": str(punto),

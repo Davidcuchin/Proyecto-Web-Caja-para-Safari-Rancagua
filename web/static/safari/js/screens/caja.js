@@ -24,7 +24,8 @@ export function caja(root, sincronizar) {
       <div class="row">${turno.abierta
         ? `<button class="soft" type="button" data-cerrar-jornada ${abiertas ? "disabled" : ""}>Cerrar jornada</button>
           <small class="muted">${abiertas} ${abiertas === 1 ? "caja abierta" : "cajas abiertas"}</small>`
-        : `<button type="button" data-abrir-jornada ${turno.cerradaHoy ? "disabled" : ""}>Abrir jornada común</button>`}</div>
+        : `<button type="button" data-abrir-jornada ${turno.puedeIniciar ? "" : "disabled"}>${turno.cerradaHoy && turno.puedeIniciar ? "Abrir nueva jornada común" : "Abrir jornada común"}</button>`}</div>
+      ${turno.cerradaHoy && turno.puedeIniciar ? '<p class="muted">El cierre anterior se conserva. La próxima jornada tendrá su propio fondo y arqueo.</p>' : turno.cerradaHoy ? '<p class="muted">La jornada de hoy ya finalizó.</p>' : ""}
     </article>
     <article class="panel stack"><div class="between"><h2>${compartida ? "Caja del punto" : "Mi caja"}</h2>${insignia(abierta ? "Abierta" : "Cerrada", !abierta)}</div>
       <div class="metrics">${metrica("Fondo inicial", dinero(propia?.fondo ?? 0))}${metrica("Ventas en efectivo", dinero(propia?.efectivo ?? 0))}

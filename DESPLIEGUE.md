@@ -134,3 +134,24 @@ El menú comparte la base de la terminal. La migración `0004_pedidos_fila` crea
 4. Abre el dominio principal, entra como cajero y selecciona **Restaurante**. En **Venta** o **Caja**, amplía el QR del menú e imprime el cartel desde ese dominio. El enlace apunta a `/menu/<punto>/` y conserva el catálogo actualizado mientras el punto siga activo. En localhost utiliza **Abrir menú** en el mismo computador.
 5. Arma un pedido en el teléfono, toca **Ver pedido → Generar código para caja** y dicta los seis dígitos. En **Venta → Cargar pedido de la fila**, usa el teclado táctil. Revisa los productos, elige la modalidad y cobra. El código vence en 90 minutos y se consume al confirmar la venta. El QR del comprobante se usa para seguir la preparación.
 6. Prueba **Avísame cuando esté listo** en el seguimiento de una venta con cocina. Espera la confirmación del registro y marca la comanda como lista con el perfil de chef. Si el navegador muestra que el aviso solo está disponible en esta página, mantenla visible. Para revisar errores de envío en Vercel busca «Web Push» en los registros del servidor. El retiro de barra se registra aparte.
+
+## Jornadas consecutivas para la demostración
+
+La migración `0005_jornadas_repetibles_demo` permite crear jornadas sucesivas
+en una misma fecha exclusivamente con `SAFARI_TERMINAL_DEMO=1`. Cada jornada
+conserva sus propias cajas, ventas y cierres. La restricción de una sola
+jornada abierta simultáneamente se mantiene. En modo normal, la fecha sigue
+siendo única para una jornada no repetible.
+
+Aplica la migración con la conexión directa a la base Neon de demostración,
+siguiendo el bloque del menú para la fila y conservando los secretos vigentes.
+Verifica que `showmigrations negocio` marque
+`[X] 0005_jornadas_repetibles_demo` antes de publicar la aplicación actualizada.
+No reinicies la base ni ejecutes nuevamente la carga de catálogos.
+La migración conserva los registros existentes.
+
+Para probar, cierra todas las cajas y la jornada común. El botón **Abrir nueva
+jornada común** permite otro ensayo en la misma fecha. Ingresa un fondo nuevo.
+Los reportes por período incluyen las ventas de todas las jornadas de ese
+período. Si se utiliza la versión normal, aplica también esta migración sobre
+su base autorizada antes de actualizar dicha aplicación.

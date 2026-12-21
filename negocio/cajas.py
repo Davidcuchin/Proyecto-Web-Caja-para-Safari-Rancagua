@@ -23,12 +23,24 @@ def abrir_jornada(actor: Actor, fecha_operativa: date) -> Jornada:
     exigir_permiso(actor, "caja")
     if fecha_operativa != timezone.localdate():
         raise Conflicto("La jornada se abre para la fecha local actual.")
+    # El modo normal conserva una fecha única. En la demo se crean jornadas
+    # independientes sin reabrir ni alterar registros que ya fueron conciliados.
     vigente = db.Jornada.objects.select_for_update().filter(abierta=True).first()
-    if vigente and vigente.fecha != fecha_operativa:
-        raise Conflicto("Cierra la jornada anterior antes de abrir otra.")
-    jornada, creada = db.Jornada.objects.get_or_create(fecha=fecha_operativa, defaults={"abierta_por_id": actor.usuario_id})
-    if not jornada.abierta:
-        raise Conflicto("La jornada de hoy ya se cerró.")
+    if vigente:
+        if vigente.fecha != fecha_operativa:
+            raise Conflicto("Cierra la jornada anterior antes de abrir otra.")
+        return resumen_jornada(vigente)
+    if settings.TERMINAL_DEMO:
+        jornada, creada = db.Jornada.objects.select_for_update().get_or_create(
+            abierta=True, defaults={"fecha": fecha_operativa, "abierta_por_id": actor.usuario_id,
+                                   "repeticion_demo": True})
+        if jornada.fecha != fecha_operativa:
+            raise Conflicto("Cierra la jornada anterior antes de abrir otra.")
+    else:
+        jornada, creada = db.Jornada.objects.select_for_update().get_or_create(
+            fecha=fecha_operativa, repeticion_demo=False, defaults={"abierta_por_id": actor.usuario_id})
+        if not jornada.abierta:
+            raise Conflicto("La jornada de hoy ya se cerró.")
     if creada:
         registrar_evento(actor, timezone.now(), "jornada_abierta", "jornada", jornada.pk, {})
     return resumen_jornada(jornada)
@@ -55,10 +67,10 @@ def cajas_del_operador(actor):
     return db.Caja.objects.filter(cajero_id=actor.usuario_id)
 
 
-def obtener_caja(actor: Actor, punto_id: int) -> CajaResumen | None:
-    """Consulta los totales autoritativos de la caja individual más reciente."""
+def obtener_caja(actor: Actor, punto_id: int, jornada_id: int) -> CajaResumen | None:
+    """Consulta los totales de la caja del punto en la jornada indicada."""
     exigir_permiso(actor, "caja", punto_id)
-    caja = cajas_del_operador(actor).filter(punto_id=punto_id).order_by("-abierta", "-id").first()
+    caja = cajas_del_operador(actor).filter(punto_id=punto_id, jornada_id=jornada_id).order_by("-abierta", "-id").first()
     return resumen_caja(caja) if caja else None
 
 

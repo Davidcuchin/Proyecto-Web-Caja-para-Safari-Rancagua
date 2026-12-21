@@ -316,6 +316,56 @@ class FlujosPOS(TestCase):
         self.operar(cajero, "cerrar-jornada", {"jornada": jornada})
         self.assertEqual(venta, self.operar(cajero, "confirmar", datos))
 
+    @override_settings(TERMINAL_DEMO=False)
+    def test_jornada_normal_no_reabre_fecha_cerrada(self):
+        cajero = self.cliente("cajero")
+        jornada, caja = self.abrir(cajero)
+        self.assertEqual(self.operar(cajero, "abrir-jornada")["id"], jornada)
+        self.operar(cajero, "cerrar-caja", {"caja": caja, "contado": 10000})
+        self.operar(cajero, "cerrar-jornada", {"jornada": jornada})
+        estado = self.estado(cajero, "caja").json()["jornada"]
+        self.assertTrue(estado["cerradaHoy"])
+        self.assertFalse(estado["puedeIniciar"])
+        self.operar(cajero, "abrir-jornada", estado=409)
+        self.assertEqual(db.Jornada.objects.count(), 1)
+
+    @override_settings(TERMINAL_DEMO=True)
+    def test_tres_jornadas_demo_mismo_dia_conservan_ventas_y_cierres(self):
+        cajero = self.cliente("cajero")
+        jornadas, cajas = [], []
+        # La primera jornada reproduce la estructura histórica anterior al cambio.
+        with self.settings(TERMINAL_DEMO=False):
+            jornada, caja = self.abrir(cajero)
+        for numero in range(3):
+            if numero:
+                previa = self.estado(cajero, "caja").json()
+                self.assertTrue(previa["jornada"]["cerradaHoy"])
+                self.assertTrue(previa["jornada"]["puedeIniciar"])
+                jornada = self.operar(cajero, "abrir-jornada")["id"]
+                nueva = self.estado(cajero, "caja").json()
+                self.assertTrue(nueva["jornada"]["abierta"])
+                self.assertEqual(nueva["cajas"], [])
+                caja = self.operar(cajero, "abrir-caja", {
+                    "punto": self.punto.pk, "jornada": jornada, "fondo": 10000 + numero})["id"]
+            jornadas.append(jornada)
+            cajas.append(caja)
+            self.assertEqual(self.operar(cajero, "abrir-jornada")["id"], jornada)
+            self.operar(cajero, "confirmar", self.solicitud_confirmar(cajero, caja, self.pedido(modalidad="retiro", lineas=[{"oferta": self.bebida.pk, "cantidad": 1}])))
+            resumen = self.estado(cajero, "caja").json()["cajas"][0]
+            self.assertEqual((resumen["fondo"], resumen["efectivo"]), (10000 + numero, 1500))
+            self.operar(cajero, "cerrar-jornada", {"jornada": jornada}, estado=409)
+            self.operar(cajero, "cerrar-caja", {"caja": caja, "contado": 11500 + numero})
+            self.operar(cajero, "cerrar-jornada", {"jornada": jornada})
+        self.assertEqual(len(set(jornadas)), 3)
+        self.assertEqual(len(set(cajas)), 3)
+        self.assertEqual(db.Jornada.objects.filter(fecha=timezone.localdate(), abierta=False).count(), 3)
+        self.assertEqual(db.Jornada.objects.filter(repeticion_demo=True).count(), 2)
+        self.assertEqual(db.Pedido.objects.count(), 3)
+        self.assertEqual(db.Cobro.objects.count(), 3)
+        self.assertEqual(db.Movimiento.objects.count(), 3)
+        self.assertEqual(list(db.Caja.objects.order_by("id").values_list("contado", flat=True)),
+                         [11500, 11501, 11502])
+
     def test_comprobante_qr_consulta_solo_la_venta_y_expira(self):
         cajero = self.cliente("cajero")
         _, caja = self.abrir(cajero)
@@ -650,6 +700,18 @@ class ConcurrenciaPostgreSQL(TransactionTestCase):
         with ThreadPoolExecutor(max_workers=2) as ejecutor:
             trabajos = [ejecutor.submit(trabajador) for _ in range(2)]
             return [trabajo.result(timeout=12) for trabajo in trabajos]
+
+    @override_settings(TERMINAL_DEMO=True)
+    def test_apertura_demo_concurrente_crea_una_sola_jornada_vigente(self):
+        from negocio import cajas
+
+        cajas.cerrar_caja(self.actor, self.caja.id, 10000)
+        cajas.cerrar_jornada(self.actor, db.Jornada.objects.get(abierta=True).pk)
+        resultados = self.simultaneo(lambda: cajas.abrir_jornada(self.actor, timezone.localdate()))
+        self.assertTrue(all(resultados))
+        self.assertEqual(resultados[0].id, resultados[1].id)
+        self.assertEqual(db.Jornada.objects.count(), 2)
+        self.assertEqual(db.Jornada.objects.filter(abierta=True).count(), 1)
 
     def test_confirmar_misma_clave_en_dos_conexiones(self):
         from negocio.contratos import LineaEntrada, PagoDeclarado, PedidoEntrada
