@@ -6,6 +6,26 @@ import { avisar, dinero, errorCampo, esc, metrica, opcion, opciones, tabla, titu
 const mesActual = diaChile().slice(0, 7);
 const filtroReporte = { inicio: `${mesActual}-01`, fin: diaChile(), punto: "" };
 const minutos = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
+const unidades = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 });
+
+function graficoProductos(productos) {
+  const visibles = productos.slice(0, 10);
+  const maximo = Math.max(1, ...visibles.map((p) => p.cantidad));
+  return `<figure class="ranking-grafico">
+    <figcaption class="muted">
+      Unidades vendidas · escala de 0 a ${unidades.format(maximo)}
+      ${productos.length > visibles.length ? ` · Primeros ${visibles.length} de ${productos.length}` : ""}
+    </figcaption>
+    <ol class="ranking-barras" role="list">
+      ${visibles.map((p) => `<li>
+        <div class="ranking-etiqueta">
+          <span>${esc(p.nombre)}</span><strong>${unidades.format(p.cantidad)}</strong>
+        </div>
+        <meter min="0" max="${maximo}" value="${Number(p.cantidad)}" aria-hidden="true"></meter>
+      </li>`).join("")}
+    </ol>
+  </figure>`;
+}
 
 function pintarReporte(panel, informe) {
   const promedio = informe.promedio_entrega_segundos === null ? "—" :
@@ -20,9 +40,10 @@ function pintarReporte(panel, informe) {
     <div class="metrics">${metrica("Promedio de entrega completa", promedio)}
       ${metrica("Pedidos completos", informe.pedidos_completos)}${metrica("Pedidos pendientes", informe.pedidos_pendientes)}</div>
     <small class="muted">Desde la confirmación hasta la entrega del último producto.</small></article>
-    <div class="two-panels">
+    <div class="two-panels reporte-detalle">
       <article class="panel stack"><h2>Productos más vendidos</h2>${productos.length
-        ? tabla(["Producto", "Unidades"], productos.map((p) => [esc(p.nombre), p.cantidad]), "Ranking de productos")
+        ? graficoProductos(productos) +
+          tabla(["Producto", "Unidades"], productos.map((p) => [esc(p.nombre), p.cantidad]), "Ranking de productos")
         : vacio("No hay ventas en este período.")}</article>
       <article class="panel stack"><h2>Consumo interno por trabajador</h2>${trabajadores.length
         ? tabla(["Trabajador", "Productos consumidos", "Total"], trabajadores.map((t) => [
