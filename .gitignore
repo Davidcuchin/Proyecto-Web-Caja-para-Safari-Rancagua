@@ -6,3 +6,11 @@ staticfiles/
 .DS_Store
 *.sqlite3
 .vercel/
+
+# Documentación técnica conservada únicamente en el equipo local
+/README-local.md
+/DATOS.md
+/DESPLIEGUE.md
+/FASE-0.md
+/MAPA.md
+/VALIDACION.md
